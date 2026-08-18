@@ -1,6 +1,6 @@
 /**
- * TIMEKEEPER - MODULE: UI MODALS & NOTIFICATIONS
- * Dialog Controllers, Toast Popups & Slide-out Drawers
+ * TIMEKEEPER - MODULE: UI MODALS, DRAWERS & STAGE OVERLAY
+ * Dialog Controllers, Toast Popups, Template Picker & Dual-Screen Stage Mode
  */
 (function (window) {
   'use strict';
@@ -67,6 +67,53 @@
     },
 
     // ------------------------------------------------------------------------
+    // Stage / Teleprompter Fullscreen & Dual Screen Pop-out Window
+    // ------------------------------------------------------------------------
+    openStageMode() {
+      const overlay = document.getElementById('stage-overlay');
+      if (overlay) {
+        overlay.classList.add('active');
+        if (window.Timekeeper.UIDetail) window.Timekeeper.UIDetail.render();
+      }
+    },
+
+    closeStageMode() {
+      const overlay = document.getElementById('stage-overlay');
+      if (overlay) overlay.classList.remove('active');
+    },
+
+    toggleStageMode() {
+      const overlay = document.getElementById('stage-overlay');
+      if (overlay && overlay.classList.contains('active')) {
+        this.closeStageMode();
+      } else {
+        this.openStageMode();
+      }
+    },
+
+    openStagePopout() {
+      const w = 1200;
+      const h = 800;
+      const left = (screen.width / 2) - (w / 2);
+      const top = (screen.height / 2) - (h / 2);
+      window.open('stage.html', 'TimekeeperStage', `width=${w},height=${h},top=${top},left=${left},toolbar=no,location=no,status=no,menubar=no,scrollbars=no,resizable=yes`);
+      this.showToast('Jendela Stage Mode dibuka! Geser ke monitor panggung (HDMI) 🪟', 'success');
+    },
+
+    // ------------------------------------------------------------------------
+    // Preset Template Picker Modal
+    // ------------------------------------------------------------------------
+    openTemplatePicker() {
+      const modal = document.getElementById('modal-template');
+      if (modal) modal.classList.add('active');
+    },
+
+    closeTemplatePicker() {
+      const modal = document.getElementById('modal-template');
+      if (modal) modal.classList.remove('active');
+    },
+
+    // ------------------------------------------------------------------------
     // Add / Edit Agenda Modal
     // ------------------------------------------------------------------------
     openAddAgenda() {
@@ -76,6 +123,7 @@
       const titleInput = document.getElementById('agenda-input-title');
       const picInput = document.getElementById('agenda-input-pic');
       const durInput = document.getElementById('agenda-input-duration');
+      const fixedInput = document.getElementById('agenda-input-fixed');
       const descInput = document.getElementById('agenda-input-desc');
 
       if (titleEl) titleEl.textContent = 'Tambah Agenda Baru';
@@ -83,6 +131,7 @@
       if (titleInput) titleInput.value = '';
       if (picInput) picInput.value = '';
       if (durInput) durInput.value = '15';
+      if (fixedInput) fixedInput.checked = false;
       if (descInput) descInput.value = '';
 
       if (modal) modal.classList.add('active');
@@ -99,6 +148,7 @@
       const titleInput = document.getElementById('agenda-input-title');
       const picInput = document.getElementById('agenda-input-pic');
       const durInput = document.getElementById('agenda-input-duration');
+      const fixedInput = document.getElementById('agenda-input-fixed');
       const descInput = document.getElementById('agenda-input-desc');
 
       if (titleEl) titleEl.textContent = 'Edit Agenda';
@@ -106,6 +156,7 @@
       if (titleInput) titleInput.value = agenda.title;
       if (picInput) picInput.value = agenda.pic || '';
       if (durInput) durInput.value = agenda.plannedDuration;
+      if (fixedInput) fixedInput.checked = Boolean(agenda.isFixedAnchor);
       if (descInput) descInput.value = agenda.description || '';
 
       if (modal) modal.classList.add('active');

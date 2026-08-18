@@ -1,6 +1,6 @@
 /**
  * TIMEKEEPER - MODULE: AGENDA SERVICE
- * Agenda Management, Workflow State Transitions, Adjustments, and Reminders
+ * Agenda Management, Workflow Transitions, Retroactive Time Adjustments & Fixed Anchors
  */
 (function (window) {
   'use strict';
@@ -80,6 +80,53 @@
       TimeEngine.recalculateStartTimes();
     },
 
+    // ------------------------------------------------------------------------
+    // Retroactive Time Correction (Solves "Lupa Stop Timer" and manual overrides)
+    // ------------------------------------------------------------------------
+    updateActualTimes(id, startHHMM, endHHMM) {
+      State.snapshot();
+      const agenda = State.data.agendas.find(a => a.id === id);
+      if (!agenda) return false;
+
+      const base = new Date();
+      if (startHHMM) {
+        const [sh, sm] = startHHMM.split(':').map(Number);
+        agenda.actualStartTime = new Date(base.setHours(sh || 8, sm || 0, 0, 0));
+      }
+      if (endHHMM) {
+        const [eh, em] = endHHMM.split(':').map(Number);
+        agenda.actualEndTime = new Date(base.setHours(eh || 8, em || 0, 0, 0));
+      }
+
+      if (agenda.actualStartTime && agenda.actualEndTime) {
+        const diffMs = agenda.actualEndTime.getTime() - agenda.actualStartTime.getTime();
+        agenda.actualDurationSeconds = Math.max(0, Math.floor(diffMs / 1000));
+        agenda.status = 'done';
+      }
+
+      State.addChangeLog('adjust', `Koreksi waktu aktual: ${startHHMM} - ${endHHMM}`, agenda);
+      TimeEngine.recalculateStartTimes();
+      State.saveToStorage();
+      return true;
+    },
+
+    snapActualToPlanned(id) {
+      State.snapshot();
+      const agenda = State.data.agendas.find(a => a.id === id);
+      if (!agenda) return false;
+
+      const start = agenda.actualStartTime ? new Date(agenda.actualStartTime) : new Date(agenda.plannedStartTime);
+      agenda.actualStartTime = start;
+      agenda.actualEndTime = new Date(start.getTime() + agenda.plannedDuration * 60000);
+      agenda.actualDurationSeconds = agenda.plannedDuration * 60;
+      agenda.status = 'done';
+
+      State.addChangeLog('adjust', `Koreksi selesai tepat durasi rencana (${agenda.plannedDuration}m)`, agenda);
+      TimeEngine.recalculateStartTimes();
+      State.saveToStorage();
+      return true;
+    },
+
     cancelAgenda(id) {
       State.snapshot();
       const agenda = State.data.agendas.find(a => a.id === id);
@@ -145,6 +192,7 @@
         actualEndTime: null,
         actualDurationSeconds: 0,
         status: 'waiting',
+        isFixedAnchor: Boolean(data.isFixedAnchor),
         description: data.description || '',
         notes: '',
         order: newOrder,
@@ -211,38 +259,6 @@
         agenda.notes = text;
         State.saveToStorage();
       }
-    },
-
-    addReminder(agendaId, reminderData) {
-      State.snapshot();
-      const agenda = State.data.agendas.find(a => a.id === agendaId);
-      if (!agenda) return null;
-
-      const newRem = {
-        id: Utils.generateId(),
-        offsetMinutes: parseInt(reminderData.offsetMinutes, 10) || 0,
-        division: reminderData.division || 'Umum',
-        message: reminderData.message || '-',
-        icon: reminderData.icon || '📌'
-      };
-
-      agenda.reminders.push(newRem);
-      State.saveToStorage();
-      return newRem;
-    },
-
-    deleteReminder(agendaId, reminderId) {
-      State.snapshot();
-      const agenda = State.data.agendas.find(a => a.id === agendaId);
-      if (!agenda) return false;
-
-      const idx = agenda.reminders.findIndex(r => r.id === reminderId);
-      if (idx !== -1) {
-        agenda.reminders.splice(idx, 1);
-        State.saveToStorage();
-        return true;
-      }
-      return false;
     }
   };
 })(window);

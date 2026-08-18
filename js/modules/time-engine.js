@@ -1,103 +1,89 @@
 /**
  * TIMEKEEPER - MODULE: TIME ENGINE
- * Dynamic Cascading Schedule Engine & Timeline Scaling
+ * Dynamic Cascading Engine with Fixed Anchor Protection & Schedule Shift Compensator
  */
 (function (window) {
   'use strict';
 
   window.Timekeeper = window.Timekeeper || {};
-  const { State } = window.Timekeeper;
+  const { State, Utils } = window.Timekeeper;
 
   window.Timekeeper.TimeEngine = {
-    /**
-     * Recalculates plannedStartTime sequentially based on durations of non-cancelled items
-     */
-    recalculateStartTimes() {
-      const sorted = State.getSortedAgendas();
-      if (!sorted[0]) return;
-
-      let current = new Date(sorted[0].plannedStartTime);
-
-      for (const agenda of sorted) {
-        if (agenda.status === 'cancelled') continue;
-        agenda.plannedStartTime = new Date(current);
-        current = new Date(current.getTime() + agenda.plannedDuration * 60000);
-      }
-    },
-
-    /**
-     * Computes dynamic cascaded estimated start times based on actual progress & delays
-     */
     getEstimatedStartTimesMap() {
-      const map = new Map();
       const sorted = State.getSortedAgendas();
-      let nextStart = null;
+      const map = new Map();
+      let accumulatedDelayMs = 0;
 
-      for (let i = 0; i < sorted.length; i++) {
-        const agenda = sorted[i];
-        if (!agenda) continue;
+      sorted.forEach((agenda) => {
+        let adjustedStart = new Date(agenda.plannedStartTime.getTime() + accumulatedDelayMs);
 
-        if (agenda.status === 'cancelled') {
-          map.set(agenda.id, agenda.plannedStartTime);
-          continue;
-        }
-
-        if (nextStart === null) {
-          if (agenda.actualStartTime) {
-            map.set(agenda.id, agenda.actualStartTime);
-            if (agenda.actualEndTime) {
-              nextStart = agenda.actualEndTime;
-            } else {
-              nextStart = new Date(agenda.actualStartTime.getTime() + agenda.plannedDuration * 60000);
-            }
-          } else {
-            map.set(agenda.id, agenda.plannedStartTime);
-            nextStart = new Date(agenda.plannedStartTime.getTime() + agenda.plannedDuration * 60000);
-          }
-        } else {
-          if (agenda.actualStartTime) {
-            map.set(agenda.id, agenda.actualStartTime);
-            if (agenda.actualEndTime) {
-              nextStart = agenda.actualEndTime;
-            } else {
-              nextStart = new Date(agenda.actualStartTime.getTime() + agenda.plannedDuration * 60000);
-            }
-          } else {
-            map.set(agenda.id, new Date(nextStart));
-            nextStart = new Date(nextStart.getTime() + agenda.plannedDuration * 60000);
+        // Fixed Anchor Protection (e.g. Sholat Dzuhur / Ishoma at 11:45)
+        if (agenda.isFixedAnchor) {
+          // If accumulated delay tries to push the anchor forward, keep anchor or absorb delay
+          const anchorPlannedMs = agenda.plannedStartTime.getTime();
+          if (adjustedStart.getTime() > anchorPlannedMs) {
+            // Anchor is encroached: reset accumulated delay for items following this anchor
+            accumulatedDelayMs = 0;
+            adjustedStart = new Date(anchorPlannedMs);
           }
         }
-      }
+
+        map.set(agenda.id, adjustedStart);
+
+        if (agenda.status === 'done' && agenda.actualStartTime && agenda.actualEndTime) {
+          const plannedDurationMs = agenda.plannedDuration * 60000;
+          const actualDurationMs = agenda.actualEndTime.getTime() - agenda.actualStartTime.getTime();
+          accumulatedDelayMs += (actualDurationMs - plannedDurationMs);
+        } else if (agenda.status === 'running' && agenda.actualStartTime) {
+          const plannedDurationMs = agenda.plannedDuration * 60000;
+          const currentElapsedMs = State.data.currentTime.getTime() - agenda.actualStartTime.getTime();
+          if (currentElapsedMs > plannedDurationMs) {
+            accumulatedDelayMs += (currentElapsedMs - plannedDurationMs);
+          }
+        }
+      });
 
       return map;
     },
 
-    /**
-     * Calculates timeline boundaries (startHour, endHour, totalMinutes)
-     */
-    getTimelineBounds() {
+    getEstimatedFinishTime() {
       const sorted = State.getSortedAgendas();
-      let startHour = 8;
-      let endHour = 22;
+      if (sorted.length === 0) return null;
 
-      if (sorted.length > 0) {
-        const minH = Math.min(...sorted.map(a => a.plannedStartTime.getHours()));
-        startHour = Math.max(0, minH - 1);
+      const estMap = this.getEstimatedStartTimesMap();
+      const lastAgenda = sorted[sorted.length - 1];
+      const lastEstStart = estMap.get(lastAgenda.id) || lastAgenda.plannedStartTime;
+      const lastEstEnd = new Date(lastEstStart.getTime() + lastAgenda.plannedDuration * 60000);
 
-        const maxEndH = Math.max(...sorted.map(a => {
-          const end = new Date(a.plannedStartTime.getTime() + a.plannedDuration * 60000);
-          return end.getHours() + (end.getMinutes() > 0 ? 1 : 0);
-        }));
-        endHour = Math.min(24, maxEndH + 1);
-      }
+      const lastPlannedEnd = new Date(lastAgenda.plannedStartTime.getTime() + lastAgenda.plannedDuration * 60000);
+      const delayMins = Math.round((lastEstEnd.getTime() - lastPlannedEnd.getTime()) / 60000);
 
       return {
-        startHour,
-        endHour,
-        totalHours: endHour - startHour,
-        totalMinutes: (endHour - startHour) * 60,
-        pixelsPerMinute: 4
+        formatted: Utils.formatTimeHHMM(lastEstEnd),
+        delayMins: delayMins
       };
+    },
+
+    recalculateStartTimes(customBaseStartTimeStr) {
+      const sorted = State.getSortedAgendas();
+      if (sorted.length === 0) return;
+
+      if (customBaseStartTimeStr) {
+        State.data.baseStartTime = customBaseStartTimeStr;
+      }
+
+      const [h, m] = (State.data.baseStartTime || '08:00').split(':').map(Number);
+      const baseStart = new Date();
+      baseStart.setHours(h || 8, m || 0, 0, 0);
+
+      let cumMinutes = 0;
+      sorted.forEach((agenda, idx) => {
+        agenda.plannedStartTime = new Date(baseStart.getTime() + cumMinutes * 60000);
+        agenda.order = idx;
+        cumMinutes += agenda.plannedDuration;
+      });
+
+      State.saveToStorage();
     }
   };
 })(window);

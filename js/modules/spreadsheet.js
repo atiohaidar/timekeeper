@@ -60,7 +60,8 @@
       if (parsedItems.length === 0) return 0;
       State.snapshot();
 
-      const [h, m] = (baseStartTimeStr || '08:00').split(':').map(Number);
+      State.data.baseStartTime = baseStartTimeStr || '08:00';
+      const [h, m] = State.data.baseStartTime.split(':').map(Number);
       let currentStart = new Date();
       currentStart.setHours(h || 8, m || 0, 0, 0);
 

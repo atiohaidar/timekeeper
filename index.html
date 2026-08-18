@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Timekeeper - Dashboard Rundown Acara</title>
-  <meta name="description" content="Dashboard manajemen rundown acara minimalis dan bersih dengan kalkulasi waktu dinamis dan live stopwatch.">
+  <meta name="description" content="Dashboard manajemen rundown acara modern, accessible, dan bersih dengan kalkulasi waktu dinamis dan live stopwatch.">
 
-  <!-- Clean Typography -->
+  <!-- Distinctive Clean Typography: Figtree, Outfit, & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -25,39 +25,65 @@
         <h1 class="event-title" id="display-event-name" title="Klik untuk mengubah nama acara">
           Rundown Acara
         </h1>
-        <input type="text" id="input-event-name" class="event-title-input" value="Rundown Acara" style="display: none;">
+        <input type="text" id="input-event-name" class="event-title-input" value="Rundown Acara" style="display: none;" aria-label="Ubah Nama Acara">
       </div>
 
-      <!-- Center: Realtime Clock -->
+      <!-- Center: Base Start Time & Realtime Clock & Est Finish Badge -->
       <div class="header-center">
-        <div class="clock-display" id="clock-display">08:00:00</div>
+        <div class="header-base-time-wrap">
+          <label for="input-base-start-time" class="base-time-label">📅 Mulai:</label>
+          <input type="time" id="input-base-start-time" class="base-time-input" value="08:00" title="Klik untuk mengubah jam mulai acara">
+        </div>
+        <div class="clock-display" id="clock-display" aria-label="Jam Sistem">08:00:00</div>
+        <div class="header-est-finish" id="header-est-finish" style="display: none;">
+          <span>🏁 Selesai:</span>
+          <span id="display-est-finish" style="font-family: var(--font-mono); font-weight: 700; color: var(--text-primary);">--:--</span>
+          <span id="display-est-delay" style="color: var(--color-danger); font-size: 0.75rem; font-weight: 700; display: none;"></span>
+        </div>
       </div>
 
       <!-- Right: Actions & Menu -->
       <div class="header-right">
+        <button class="btn btn-sound-toggle" id="btn-toggle-sound" title="Notifikasi Suara: Aktif (Klik untuk Bisu)" aria-label="Toggle Audio">
+          🔊
+        </button>
+
+        <button class="btn" id="btn-open-stage-mode" title="Buka Mode Panggung Raksasa (Hotkey: F)">
+          <span>📺</span> <span>Stage Mode</span>
+        </button>
+
         <button class="btn btn-primary" id="btn-header-add">
           <span>+</span> <span>Tambah Agenda</span>
         </button>
 
         <!-- Dropdown Menu -->
         <div style="position: relative;">
-          <button class="btn" id="btn-menu-toggle" style="padding: 7px 10px;" title="Menu Opsi">
+          <button class="btn" id="btn-menu-toggle" style="padding: 6px 10px;" title="Menu Opsi" aria-haspopup="true" aria-expanded="false">
             <span>⋮</span>
           </button>
           
-          <div id="menu-dropdown" style="display: none; position: absolute; right: 0; top: 100%; margin-top: 6px; width: 180px; background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: 0 4px 12px rgba(0,0,0,0.1); z-index: 100; overflow: hidden; padding: 4px;">
-            <button class="btn" id="btn-open-import" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.82rem;">
+          <div id="menu-dropdown" style="display: none; position: absolute; right: 0; top: 100%; margin-top: 6px; width: 220px; background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: 0 4px 14px rgba(0,0,0,0.12); z-index: 100; overflow: hidden; padding: 4px;">
+            <button class="btn" id="btn-open-stage-popout" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.85rem; color: var(--color-primary);">
+              🪟 Pop-out Monitor Panggung (HDMI)
+            </button>
+            <button class="btn" id="btn-open-template-menu" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.85rem;">
+              🪄 Template Acara Siap Pakai
+            </button>
+            <button class="btn" id="btn-open-import" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.85rem;">
               📥 Import dari Excel
             </button>
-            <button class="btn" id="btn-export-excel" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.82rem;">
+            <button class="btn" id="btn-export-excel" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.85rem;">
               📁 Simpan ke Excel
             </button>
-            <button class="btn" id="btn-open-changelog-menu" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.82rem;">
+            <button class="btn" id="btn-export-report" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.85rem;">
+              📊 Unduh Laporan Evaluasi (CSV)
+            </button>
+            <button class="btn" id="btn-open-changelog-menu" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.85rem;">
               📖 Log Aktivitas
             </button>
             <hr style="border: none; border-top: 1px solid var(--border-subtle); margin: 4px 0;">
-            <button class="btn" id="btn-reset-demo" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.82rem; color: var(--color-danger);">
-              🗑️ Reset ke Awal
+            <button class="btn" id="btn-reset-demo" style="width: 100%; border: none; text-align: left; justify-content: flex-start; padding: 6px 10px; font-size: 0.85rem; color: var(--color-danger);">
+              🗑️ Reset ke Kondisi Awal
             </button>
           </div>
         </div>
@@ -65,12 +91,13 @@
     </header>
 
     <!-- ====================================================================
-         2. MAIN RUNDOWN TABLE
+         2. MAIN RUNDOWN TABLE (WITH DRAG & DROP & FIXED ANCHORS)
          ==================================================================== -->
     <main class="main-table-container">
       <table class="rundown-table">
         <thead>
           <tr>
+            <th style="width: 28px;"></th>
             <th class="col-time">Waktu</th>
             <th class="col-agenda">Kegiatan / Agenda</th>
             <th class="col-pic">Penanggung Jawab</th>
@@ -87,27 +114,34 @@
          3. MINIMALIST STICKY FLOATING HUD (BOTTOM BAR)
          ==================================================================== -->
     <div class="minimal-hud" id="minimal-hud">
-      <!-- Left: Active Agenda Name -->
+      <!-- Left: Active Agenda Name & Next Up Teaser -->
       <div class="hud-left">
-        <div class="hud-live-dot" id="hud-live-dot" style="display: none;"></div>
-        <span class="hud-title" id="hud-title">Belum ada agenda</span>
+        <div class="hud-now-running">
+          <span class="hud-live-tag" id="hud-live-tag" style="display: none;">LIVE</span>
+          <span class="hud-title" id="hud-title">Belum ada agenda</span>
+        </div>
+        <div class="hud-next-up" id="hud-next-up" style="display: none;">
+          <span>⏭️</span> <span class="highlight">Selanjutnya:</span> <span id="hud-next-title">-</span>
+        </div>
       </div>
 
       <!-- Center: Stopwatch Countdown -->
       <div class="hud-center">
-        <span class="hud-digits" id="hud-digits">00:00</span>
-        <span class="hud-target" id="hud-target">/ 00:00</span>
+        <div class="hud-digits-wrap">
+          <span class="hud-digits" id="hud-digits">00:00</span>
+          <span class="hud-target" id="hud-target">/ 00:00</span>
+        </div>
       </div>
 
       <!-- Right: Action Buttons -->
       <div class="hud-right">
-        <button class="btn" id="hud-btn-plus5" style="display: none; font-weight: 700;">
+        <button class="btn" id="hud-btn-plus5" style="display: none; font-weight: 700;" title="Tambah Durasi 5 Menit (Hotkey: +)">
           +5 Menit
         </button>
-        <button class="btn btn-primary" id="hud-btn-start" style="display: none; font-weight: 700;">
+        <button class="btn btn-primary" id="hud-btn-start" style="display: none; font-weight: 700;" title="Mulai Sesi Ini (Hotkey: Spasi)">
           ▶️ Mulai Sekarang
         </button>
-        <button class="btn btn-success" id="hud-btn-stop" style="display: none; font-weight: 700;">
+        <button class="btn btn-success" id="hud-btn-stop" style="display: none; font-weight: 700;" title="Selesaikan Sesi Ini (Hotkey: Spasi)">
           ✅ Selesai Sekarang
         </button>
       </div>
@@ -117,26 +151,45 @@
          4. SLIDE-OVER DETAIL & NOTES DRAWER
          ==================================================================== -->
     <div class="drawer-backdrop" id="detail-drawer-backdrop"></div>
-    <aside class="detail-drawer" id="detail-drawer">
+    <aside class="detail-drawer" id="detail-drawer" aria-labelledby="drawer-heading">
       <div class="drawer-header">
-        <h3 style="font-size: 1.1rem; font-weight: 700;">Detail Agenda</h3>
-        <button class="btn" id="btn-close-detail-drawer" style="padding: 2px 8px; border: none; font-size: 1.1rem;">✕</button>
+        <h2 class="drawer-title-h2" id="drawer-heading">Detail Agenda</h2>
+        <button class="btn" id="btn-close-detail-drawer" style="padding: 2px 8px; border: none; font-size: 1.1rem;" aria-label="Tutup Drawer">✕</button>
       </div>
       <div class="drawer-body">
         
         <div>
           <span id="drawer-status-pill" class="status-pill waiting">⏳ Menunggu</span>
-          <h2 id="drawer-title" style="font-size: 1.25rem; font-weight: 700; margin-top: 6px; color: var(--text-primary);">
+          <div id="drawer-title" style="font-family: var(--font-heading); font-size: 1.3rem; font-weight: 700; margin-top: 6px; color: var(--text-primary);">
             -
-          </h2>
+          </div>
         </div>
 
         <div style="background: var(--bg-hover); padding: 12px; border-radius: var(--radius-sm); font-size: 0.88rem; display: flex; flex-direction: column; gap: 6px;">
           <div><strong>👤 PIC:</strong> <span id="drawer-pic">-</span></div>
           <div><strong>⏱️ Durasi:</strong> <span id="drawer-duration">-</span></div>
-          <div><strong>🕐 Jadwal:</strong> <span id="drawer-schedule">-</span></div>
+          <div><strong>🕐 Jadwal Rencana:</strong> <span id="drawer-schedule">-</span></div>
           <div id="drawer-delay-wrap" style="display: none; color: var(--color-danger);">
             <strong>📍 Estimasi Realita:</strong> <span id="drawer-est-schedule">-</span>
+          </div>
+        </div>
+
+        <!-- Retroactive Time Correction Card (Solves "Lupa Stop" & Manual Overrides) -->
+        <div class="drawer-correction-card" id="drawer-correction-box" style="display: none;">
+          <div class="drawer-correction-title">⚡ Koreksi Waktu Riil (Jika Lupa Stop)</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div>
+              <label class="form-label" for="drawer-input-act-start">Mulai Riil:</label>
+              <input type="time" id="drawer-input-act-start" class="form-input" style="padding: 4px 6px;">
+            </div>
+            <div>
+              <label class="form-label" for="drawer-input-act-end">Selesai Riil:</label>
+              <input type="time" id="drawer-input-act-end" class="form-input" style="padding: 4px 6px;">
+            </div>
+          </div>
+          <div style="display: flex; gap: 6px; margin-top: 4px;">
+            <button class="btn" id="drawer-btn-snap-planned" style="flex: 1; font-size: 0.78rem; padding: 4px 8px;" title="Reset selesai tepat sesuai durasi rencana">⚡ Samakan Rencana</button>
+            <button class="btn btn-primary" id="drawer-btn-save-correction" style="font-size: 0.78rem; padding: 4px 10px;">💾 Simpan</button>
           </div>
         </div>
 
@@ -154,7 +207,7 @@
 
         <div style="display: flex; gap: 8px; margin-top: 8px;">
           <button class="btn" id="drawer-btn-edit" style="flex: 1;">✏️ Edit Agenda</button>
-          <button class="btn btn-danger" id="drawer-btn-delete" style="padding: 7px 12px;">🗑️</button>
+          <button class="btn btn-danger" id="drawer-btn-delete" style="padding: 7px 12px;" aria-label="Hapus Agenda">🗑️</button>
         </div>
 
       </div>
@@ -164,48 +217,136 @@
          5. SLIDE-OUT CHANGE LOG DRAWER
          ==================================================================== -->
     <div class="drawer-backdrop" id="changelog-backdrop"></div>
-    <aside class="detail-drawer" id="changelog-drawer" style="width: 360px;">
+    <aside class="detail-drawer" id="changelog-drawer" style="width: 360px;" aria-labelledby="changelog-heading">
       <div class="drawer-header">
-        <h3 style="font-size: 1.1rem; font-weight: 700;">📖 Log Aktivitas</h3>
-        <button class="btn" id="btn-close-changelog" style="padding: 2px 8px; border: none; font-size: 1.1rem;">✕</button>
+        <h2 class="drawer-title-h2" id="changelog-heading">📖 Log Aktivitas</h2>
+        <button class="btn" id="btn-close-changelog" style="padding: 2px 8px; border: none; font-size: 1.1rem;" aria-label="Tutup Log">✕</button>
       </div>
-      <div class="drawer-body" id="changelog-body">
-        <!-- Log entries -->
-      </div>
+      <div class="drawer-body" id="changelog-body"></div>
     </aside>
 
     <!-- ====================================================================
-         6. MODALS
+         6. STAGE / TELEPROMPTER FULLSCREEN OVERLAY
+         ==================================================================== -->
+    <div class="stage-overlay" id="stage-overlay" role="dialog" aria-modal="true" aria-labelledby="stage-event-title">
+      <div class="stage-top-bar">
+        <h2 class="stage-event-title" id="stage-event-title">Rundown Acara</h2>
+        <span class="stage-current-clock" id="stage-current-clock">08:00:00</span>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn-stage" id="stage-btn-popout" title="Buka di jendela terpisah untuk monitor HDMI">🪟 Pop-out HDMI</button>
+          <button class="btn-stage" id="btn-close-stage">✕ Keluar (ESC)</button>
+        </div>
+      </div>
+
+      <div class="stage-center-deck">
+        <div class="stage-agenda-title" id="stage-agenda-title">Standby</div>
+        <p class="stage-agenda-pic" id="stage-agenda-pic">PIC: -</p>
+        
+        <div style="display: flex; align-items: baseline; justify-content: center; gap: 16px;">
+          <div class="stage-digits" id="stage-digits">00:00</div>
+          <div class="stage-target" id="stage-target" style="font-family: var(--font-mono); font-size: 2.5rem; font-weight: 700; color: #94a3b8;">/ 00:00</div>
+        </div>
+
+        <div class="stage-controls">
+          <button class="btn-stage" id="stage-btn-plus5">+5 Menit (+)</button>
+          <button class="btn-stage" id="stage-btn-action" style="background-color: var(--color-primary);">▶️ Mulai (Spasi)</button>
+        </div>
+      </div>
+
+      <div class="stage-bottom-queue">
+        <div>
+          <span class="stage-next-label">⏭️ Sesi Selanjutnya:</span>
+          <div class="stage-next-val" id="stage-next-val">Belum ada agenda berikutnya</div>
+        </div>
+        <div style="font-size: 0.85rem; color: #cbd5e1;">
+          Tekan <kbd style="background: #334155; padding: 2px 6px; border-radius: 4px; color: #fff;">Spasi</kbd> untuk Kontrol • <kbd style="background: #334155; padding: 2px 6px; border-radius: 4px; color: #fff;">+</kbd> Tambah 5 Menit • <kbd style="background: #334155; padding: 2px 6px; border-radius: 4px; color: #fff;">ESC</kbd> Keluar
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         7. MODALS
          ==================================================================== -->
 
+    <!-- TEMPLATE PICKER MODAL -->
+    <div class="modal-overlay" id="modal-template" role="dialog" aria-modal="true" aria-labelledby="modal-tpl-title">
+      <div class="modal-dialog" style="max-width: 520px;">
+        <div class="modal-header">
+          <h2 class="modal-title-h2" id="modal-tpl-title">🪄 Pilih Template Rundown</h2>
+          <button class="btn" id="btn-close-template-modal" style="border: none; padding: 2px 6px;" aria-label="Tutup Modal">✕</button>
+        </div>
+        <div class="modal-body" style="gap: 8px;">
+          <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 4px;">
+            Pilih jenis acara untuk langsung memuat susunan rundown standar:
+          </p>
+
+          <button class="btn btn-tpl-option" data-tpl="seminar" style="width: 100%; padding: 10px 14px; text-align: left; justify-content: flex-start;">
+            <div>
+              <div style="font-weight: 700; color: var(--text-primary);">🎓 Seminar / Webinar Nasional (8 Sesi + Ishoma 🔒)</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">Registrasi, Opening, Lagu, Keynote, Tanya Jawab, Ishoma, Plakat, Doorprize</div>
+            </div>
+          </button>
+
+          <button class="btn btn-tpl-option" data-tpl="workshop" style="width: 100%; padding: 10px 14px; text-align: left; justify-content: flex-start;">
+            <div>
+              <div style="font-weight: 700; color: var(--text-primary);">💻 Workshop & Pelatihan Praktis (5 Sesi)</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">Briefing Tools, Konsep Dasar, Hands-on Lab, Review Karya, Foto</div>
+            </div>
+          </button>
+
+          <button class="btn btn-tpl-option" data-tpl="rapat" style="width: 100%; padding: 10px 14px; text-align: left; justify-content: flex-start;">
+            <div>
+              <div style="font-weight: 700; color: var(--text-primary);">🏢 Rapat Kerja / Pleno Organisasi (5 Sesi)</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">Pembukaan, Laporan Divisi, Diskusi Masalah, Pengambilan Keputusan</div>
+            </div>
+          </button>
+
+          <button class="btn btn-tpl-option" data-tpl="wedding" style="width: 100%; padding: 10px 14px; text-align: left; justify-content: flex-start;">
+            <div>
+              <div style="font-weight: 700; color: var(--text-primary);">💍 Akad Nikah & Resepsi (5 Sesi)</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">Kirab Masuk, Ijab Qabul, Sungkeman, Foto Keluarga, Ramah Tamah</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- ADD / EDIT AGENDA MODAL -->
-    <div class="modal-overlay" id="modal-agenda">
+    <div class="modal-overlay" id="modal-agenda" role="dialog" aria-modal="true" aria-labelledby="modal-agenda-title">
       <div class="modal-dialog">
         <div class="modal-header">
-          <h3 style="font-size: 1.1rem; font-weight: 700;" id="modal-agenda-title">Tambah Agenda</h3>
-          <button class="btn" id="btn-close-agenda-modal" style="border: none; padding: 2px 6px;">✕</button>
+          <h2 class="modal-title-h2" id="modal-agenda-title">Tambah Agenda</h2>
+          <button class="btn" id="btn-close-agenda-modal" style="border: none; padding: 2px 6px;" aria-label="Tutup Modal">✕</button>
         </div>
         <div class="modal-body">
           <input type="hidden" id="agenda-edit-id">
           
           <div class="form-group">
-            <label class="form-label">Judul Agenda</label>
+            <label class="form-label" for="agenda-input-title">Judul Agenda</label>
             <input type="text" id="agenda-input-title" class="form-input" placeholder="Contoh: Pembukaan MC" required>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
             <div class="form-group">
-              <label class="form-label">PIC (Penanggung Jawab)</label>
+              <label class="form-label" for="agenda-input-pic">PIC (Penanggung Jawab)</label>
               <input type="text" id="agenda-input-pic" class="form-input" placeholder="MC / LO">
             </div>
             <div class="form-group">
-              <label class="form-label">Durasi (Menit)</label>
+              <label class="form-label" for="agenda-input-duration">Durasi (Menit)</label>
               <input type="number" id="agenda-input-duration" class="form-input" value="15" min="1" max="600" required>
             </div>
           </div>
 
+          <!-- Fixed Anchor Checkbox -->
+          <div style="display: flex; align-items: center; gap: 8px; padding: 4px 0;">
+            <input type="checkbox" id="agenda-input-fixed" style="width: 16px; height: 16px; cursor: pointer;">
+            <label for="agenda-input-fixed" style="font-size: 0.85rem; font-weight: 600; color: var(--color-purple); cursor: pointer;">
+              🔒 Kunci Waktu Sesi Ini (Fixed Anchor / Ishoma / Jadwal Mati)
+            </label>
+          </div>
+
           <div class="form-group">
-            <label class="form-label">Deskripsi / Arahan</label>
+            <label class="form-label" for="agenda-input-desc">Deskripsi / Arahan</label>
             <textarea id="agenda-input-desc" class="form-textarea" placeholder="Detail petunjuk pelaksanaan..."></textarea>
           </div>
         </div>
@@ -217,21 +358,21 @@
     </div>
 
     <!-- SPREADSHEET IMPORT MODAL -->
-    <div class="modal-overlay" id="modal-import">
+    <div class="modal-overlay" id="modal-import" role="dialog" aria-modal="true" aria-labelledby="modal-import-title">
       <div class="modal-dialog" style="max-width: 600px;">
         <div class="modal-header">
-          <h3 style="font-size: 1.1rem; font-weight: 700;">Import Rundown dari Excel</h3>
-          <button class="btn" id="btn-close-import-modal" style="border: none; padding: 2px 6px;">✕</button>
+          <h2 class="modal-title-h2" id="modal-import-title">Import Rundown dari Excel</h2>
+          <button class="btn" id="btn-close-import-modal" style="border: none; padding: 2px 6px;" aria-label="Tutup Modal">✕</button>
         </div>
         <div class="modal-body">
-          <p style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.4;">
+          <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.4;">
             Copy baris tabel dari Excel/Google Sheets (Judul, Durasi, PIC, Deskripsi) lalu paste di bawah:
           </p>
-          <textarea id="import-raw-textarea" class="form-textarea" style="min-height: 120px; font-family: var(--font-mono); font-size: 0.8rem;" placeholder="Pembukaan	10	MC	Di panggung utama&#10;Materi 1	45	Pemateri	Sesi pertama"></textarea>
+          <textarea id="import-raw-textarea" class="form-textarea" style="min-height: 120px; font-family: var(--font-mono); font-size: 0.82rem;" placeholder="Pembukaan	10	MC	Di panggung utama&#10;Materi 1	45	Pemateri	Sesi pertama" aria-label="Data Spreadsheet"></textarea>
           
           <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="font-size: 0.82rem; font-weight: 600;">Jam Mulai Acara:</label>
-            <input type="time" id="import-base-start-time" value="08:00" class="form-input" style="width: 90px; padding: 4px 6px;">
+            <label style="font-size: 0.85rem; font-weight: 600;" for="import-base-start-time">Jam Mulai Acara:</label>
+            <input type="time" id="import-base-start-time" value="08:00" class="form-input" style="width: 95px; padding: 4px 6px;">
           </div>
         </div>
         <div class="modal-footer">
@@ -242,14 +383,14 @@
     </div>
 
     <!-- ACTION CONFIRMATION DIALOG -->
-    <div class="modal-overlay" id="modal-confirm">
+    <div class="modal-overlay" id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
       <div class="modal-dialog" style="max-width: 380px;">
         <div class="modal-header">
-          <h3 style="font-size: 1rem; font-weight: 700;" id="confirm-title">Konfirmasi</h3>
-          <button class="btn" id="btn-close-confirm" style="border: none; padding: 2px 6px;">✕</button>
+          <h2 class="modal-title-h2" id="confirm-title" style="font-size: 1.05rem;">Konfirmasi</h2>
+          <button class="btn" id="btn-close-confirm" style="border: none; padding: 2px 6px;" aria-label="Tutup Dialog">✕</button>
         </div>
         <div class="modal-body">
-          <p id="confirm-message" style="font-size: 0.9rem; color: var(--text-primary);">
+          <p id="confirm-message" style="font-size: 0.92rem; color: var(--text-primary);">
             Apakah Anda yakin?
           </p>
         </div>
@@ -261,7 +402,7 @@
     </div>
 
     <!-- TOAST CONTAINER -->
-    <div class="toast-container" id="toast-container"></div>
+    <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
   </div>
 
