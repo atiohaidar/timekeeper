@@ -1,0 +1,61 @@
+/* Simpanan acara di perangkat, undo/redo, dan alat bantu halaman. */
+(function () {
+  'use strict';
+  const C = Core, KEY = 'timekeeper.v3', $ = (s, el) => (el || document).querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const TK = window.TK = { $, esc, view: 'susun', day: 0, db: null, undoS: [], redoS: [], subs: [] };
+  const contoh = () => {
+    const b = [['Registrasi peserta', 30, 'Kesekretariatan', 'Meja, daftar hadir'], ['Pembukaan', 10, 'MC', ''], ['Sambutan ketua panitia', 10, 'Ketua panitia', ''], ['Materi utama', 90, 'Pemateri', 'Proyektor, clicker'], ['Tanya jawab', 30, 'Moderator', '2 mic'], ['Ishoma', 60, 'Konsumsi', 'Snack dan makan siang', 720], ['Doorprize', 15, 'MC', ''], ['Penutupan dan foto', 15, 'MC', '']];
+    const t = new Date(), iso = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    return C.acaraBaru({ name: 'Contoh: Seminar', place: 'Aula', days: [C.segarkan(C.hariBaru({ date: iso, start: 510, rows: b.map(([x, d, p, k, l]) => C.barisBaru({ t: x, d, l: l ?? null, c: { pic: p, ket: k } })) }))] });
+  };
+  TK.muat = () => {
+    let db = null; try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* rusak atau diblokir */ }
+    if (!db || !Array.isArray(db.events) || !db.events.length) { const e = C.acaraBaru(); db = { events: [e], cur: e.id }; }
+    TK.db = db; TK.ev = db.events.find(e => e.id === db.cur) || db.events[0]; db.cur = TK.ev.id; TK.day = Math.min(TK.day, TK.ev.days.length - 1);
+  };
+  TK.simpan = () => {
+    const el = $('#saved');
+    try { localStorage.setItem(KEY, JSON.stringify(TK.db)); el.className = ''; el.textContent = 'Tersimpan di perangkat ini'; }
+    catch (e) { el.className = 'err'; el.textContent = 'Gagal menyimpan. Unduh Excel sebagai cadangan.'; }
+  };
+  TK.hari = () => TK.ev.days[TK.day];
+  TK.now = () => { const d = TK.hari(); return C.mulaiHari(d) ? C.keMenit(d, Date.now()) : (Date.now() - C.tengahMalam(Date.now())) / C.MENIT; };
+  TK.hitung = d => C.hitung(d || TK.hari(), C.mulaiHari(d || TK.hari()) ? C.keMenit(d || TK.hari(), Date.now()) : null);
+  /** Semua perubahan lewat sini supaya bisa diurungkan. */
+  TK.ubah = (fn, label) => {
+    const before = JSON.stringify(TK.ev); fn(TK.ev, TK.hari()); TK.ev.days.forEach(C.segarkan);
+    if (JSON.stringify(TK.ev) === before) return false;
+    TK.undoS.push({ s: before, day: TK.day }); if (TK.undoS.length > 200) TK.undoS.shift(); TK.redoS = [];
+    TK.simpan(); TK.render(); if (label) TK.toast(label, 'Urungkan', TK.undo); return true;
+  };
+  const balik = (dari, ke) => {
+    const x = dari.pop(); if (!x) return; ke.push({ s: JSON.stringify(TK.ev), day: TK.day });
+    const e = JSON.parse(x.s), i = TK.db.events.findIndex(y => y.id === TK.ev.id); TK.db.events[i] = TK.ev = e; TK.day = Math.min(x.day, e.days.length - 1); TK.simpan(); TK.toast(''); TK.render();
+  };
+  TK.undo = () => balik(TK.undoS, TK.redoS); TK.redo = () => balik(TK.redoS, TK.undoS);
+  TK.pilihAcara = id => { TK.db.cur = id; TK.ev = TK.db.events.find(e => e.id === id); TK.day = 0; TK.undoS = []; TK.redoS = []; TK.simpan(); TK.go('susun'); };
+  TK.tambahAcara = ev => { ev.days.forEach(C.segarkan); TK.db.events = TK.db.events.filter(e => e.name || e.days.some(d => d.rows.length)); TK.db.events.unshift(ev); TK.pilihAcara(ev.id); };
+  TK.contoh = contoh;
+
+  let tt; TK.toast = (msg, btn, fn) => {
+    const el = $('#toast'); clearTimeout(tt); el.hidden = !msg; if (!msg) return;
+    el.innerHTML = `<span>${esc(msg)}</span>` + (btn ? `<button>${esc(btn)}</button>` : ''); if (btn) $('button', el).onclick = () => { el.hidden = true; fn(); };
+    tt = setTimeout(() => el.hidden = true, 7000);
+  };
+  TK.menu = (at, items) => {
+    const m = $('#menu'), asal = document.activeElement; m.innerHTML = items.map((x, i) => x === '-' ? '<hr>' : x.info ? `<small>${esc(x.info)}</small>` : `<button role="menuitem" data-i="${i}" class="${x.bad ? 'dangertext' : ''}"><span>${esc(x.t)}</span>${x.k ? `<kbd>${x.k}</kbd>` : ''}</button>`).join('');
+    m.hidden = false; const r = at.getBoundingClientRect ? at.getBoundingClientRect() : { left: at.x, bottom: at.y, right: at.x, top: at.y };
+    m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = (r.bottom + m.offsetHeight + 8 > innerHeight ? Math.max(8, r.top - m.offsetHeight - 4) : r.bottom + 4) + 'px';
+    const tutup = f => { m.hidden = true; removeEventListener('pointerdown', luar, true); if (f) asal?.focus?.(); };
+    const luar = e => { if (!m.contains(e.target)) tutup(); }; addEventListener('pointerdown', luar, true);
+    m.onclick = e => { const b = e.target.closest('button'); if (!b) return; tutup(true); items[b.dataset.i].f(); };
+    m.onkeydown = e => { const B = [...m.querySelectorAll('button')], i = B.indexOf(document.activeElement); if (e.key === 'Escape') tutup(true); else if (e.key === 'ArrowDown') B[(i + 1) % B.length].focus(); else if (e.key === 'ArrowUp') B[(i - 1 + B.length) % B.length].focus(); else return; e.preventDefault(); e.stopPropagation(); };
+    $('button', m)?.focus();
+  };
+  TK.dialog = (html, siap) => { const d = $('#dlg'); d.innerHTML = `<form method="dialog">${html}</form>`; d.showModal(); siap?.(d); const f = $('form', d); f.onsubmit = e => { e.preventDefault(); $('[data-ok]', f)?.click(); }; for (const b of d.querySelectorAll('[data-no]')) b.onclick = () => d.close(); return d; };
+  TK.salin = async (teks, pesan) => {
+    try { await navigator.clipboard.writeText(teks); TK.toast(pesan || 'Tersalin.'); }
+    catch (e) { TK.dialog(`<h2>Salin teks ini</h2><textarea rows="12" id="sx">${esc(teks)}</textarea><div class="end"><button type="button" data-no>Tutup</button></div>`, () => $('#sx').select()); }
+  };
+})();
