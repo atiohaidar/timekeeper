@@ -83,4 +83,37 @@ test('kalimat ringkasan yang tidak disentuh ikut diperbarui', () => {
 });
 test('sesi tanpa durasi tidak dihitung molor', () => { const ev = C.acaraBaru({ days: [C.segarkan(C.hariBaru({ rows: [C.barisBaru({ t: 'A', d: 30 }), C.barisBaru({ t: 'Foto', d: null })] }))] }), d = ev.days[0]; C.lanjut(d, ms('08:00')); C.lanjut(d, ms('08:30')); C.lanjut(d, ms('08:50')); A.equal(C.rekap(d).rows[1].dDur, null); A.doesNotMatch(C.ringkasan(ev), /lebih lama|lambat/); });
 test('catatan baik tidak jadi kendala', () => { const ev = C.acaraBaru({ days: [hari()] }), d = ev.days[0]; C.lanjut(d, ms('08:00')); C.lanjut(d, ms('08:45')); C.lanjut(d, ms('09:00')); d.rows[0].note = 'Antre'; d.rows[1].note = 'Lancar'; A.equal(C.kendala(ev), '- ' + d.rows[0].t + ': Antre'); d.rows[1].kd = true; A.match(C.kendala(ev), /Lancar/); });
-test('jam perkiraan disebut di ringkasan', () => { const ev = C.acaraBaru({ days: [hari()] }), d = ev.days[0]; C.koreksi(d, d.rows[0].id, 'a', 487); A.match(C.ringkasan(ev), /sejak pukul 08:07/); C.isiKosong(d); A.match(C.ringkasan(ev), /adalah perkiraan/); });
+test('jam perkiraan disebut di ringkasan', () => { const ev = C.acaraBaru({ days: [hari()] }), d = ev.days[0]; C.koreksi(d, d.rows[0].id, 'a', 487); A.match(C.ringkasan(ev), /sejak pukul 08:07/); C.isiKosong(d); A.match(C.ringkasan(ev), /memakai perkiraan/); });
+
+const baca = t => C.bacaRundown(C.pecah(t)), inti = x => x.days.map(d => [d.date, ...d.rows.map(r => [C.jam(r.b), r.d, r.t].join(' '))]), DUA = [['', '08:00 60 A', '09:00 60 B']];
+test('CSV: koma di dalam kutipan dan jam di kolom pertama', () => {
+  const x = baca('Waktu,Kegiatan,PIC\n08.00-09.00,"Sambutan, doa",Budi\n09.00-10.00,Materi,Siti'); A.deepEqual(inti(x), [['', '08:00 60 Sambutan, doa', '09:00 60 Materi']]); A.equal(x.days[0].rows[0].c.pic, 'Budi');
+  A.deepEqual(inti(baca('Mulai;Selesai;Kegiatan;PIC\n08:00;09:00;A;Budi\n09:00;10:00;B;Ani')), DUA);
+});
+test('hari dari kolom, tanggal saja, atau tulisan', () => {
+  const B = [['2026-10-10', '08:00 60 A'], ['2026-10-11', '08:00 60 B']];
+  A.deepEqual(inti(baca('Hari/Tanggal\tWaktu\tKegiatan\nSabtu, 10 Oktober 2026\t08.00-09.00\tA\nMinggu, 11 Oktober 2026\t08.00-09.00\tB')), B);
+  A.deepEqual(inti(baca('Seminar\n10 Oktober 2026\nWaktu\tKegiatan\n08.00-09.00\tA\n11 Oktober 2026\n08.00-09.00\tB')), B);
+  A.equal(baca('HARI PERTAMA\nWaktu\tKegiatan\n08.00-09.00\tA\nHARI KEDUA\n08.00-09.00\tB').days.length, 2);
+  A.deepEqual(baca('Waktu\tKegiatan\tPIC\n09.00-11.30\tMateri\tA\n\tSholat Jumat\t\n13.00-14.00\tMateri 2\tB').days.map(d => d.rows.map(r => r.t)), [['Materi', 'Sholat Jumat', 'Materi 2']]);
+});
+test('judul kolom dan penulisan jam yang tidak rapi', () => {
+  A.deepEqual(inti(baca('No\tAlokasi Waktu\tKegiatan\n1\t08.00-09.00\tA\n2\t09.00-10.00\tB')), DUA);
+  A.deepEqual(inti(baca('Waktu\tTempat Kegiatan\tKegiatan\n08.00-09.00\tAula\tA\n09.00-10.00\tLab\tB')), DUA);
+  for (const t of ['Pukul 08.00 - 09.00 A\nPukul 09.00 hingga 10.00 B', '🕗 08.00-09.00 A\n🕘 09.00-10.00 B', '[08.00-09.00] A\n[09.00-10.00] B', 'Waktu\tKegiatan\n8 - 9\tA\n9 - 10\tB', 'Waktu\tKegiatan\n08 : 00 - 09 : 00\tA\n09 : 00 - 10 : 00\tB']) A.deepEqual(inti(baca(t)), DUA, t);
+});
+const hr = (start, R) => C.segarkan(C.hariBaru({ start, date: '2026-10-10', rows: R.map(r => C.barisBaru(r)) })), wk = (dd, h, m) => new Date(2026, 9, dd, h, m).getTime(), tl = (d, t) => C.telat(d, C.hitung(d, C.keMenit(d, t)));
+test('mulai di sekitar tengah malam memakai hari yang benar', () => {
+  let d = hr(1430, [{ t: 'A', d: 30 }, { t: 'B', d: 30 }]); C.mulai(d, d.rows[0].id, wk(11, 0, 5)); A.equal(tl(d, wk(11, 0, 5)), 15);
+  d = hr(0, [{ t: 'A', d: 30 }, { t: 'B', d: 30 }]); C.mulai(d, d.rows[0].id, wk(9, 23, 55)); A.equal(tl(d, wk(9, 23, 55)), -5);
+});
+test('sesi tanpa durasi tidak dianggap makin telat', () => { const d = hr(480, [{ t: 'A', d: 30 }, { t: 'Bebas', d: null }]); C.mulai(d, d.rows[0].id, wk(10, 8, 0)); C.lanjut(d, wk(10, 8, 30)); A.equal(tl(d, wk(10, 9, 0)), 0); });
+test('pendekkan: batas yang batal dilewati, sesi yang baru diatur dipotong terakhir', () => {
+  const p = d => { const x = C.perluPotong(C.hitung(d, null)); return [x.over, ...x.potong.map(y => y.r.t + y.n)]; };
+  A.deepEqual(p(hr(480, [{ t: 'A', d: 30 }, { t: 'B', d: 60 }, { t: 'X', d: 10, l: 560, skip: true }, { t: 'C', d: 10, l: 560 }])), [10, 'B10']);
+  A.deepEqual(p(hr(480, [{ t: 'A', d: 60 }, { t: 'B', d: 75, ub: true }, { t: 'C', d: 10, l: 600 }])), [15, 'A15']);
+});
+test('ringkasan dua hari yang kalimatnya kembar diperbarui di hari yang benar', () => {
+  const L = 'Hari 1: selesai tepat waktu.\nHari 2: selesai tepat waktu.', x = C.perbaruiTeks(L + ' Peserta antusias.', L, 'Hari 1: selesai tepat waktu.\nHari 2: selesai 30 menit lebih lambat.');
+  A.equal(x.teks, 'Hari 1: selesai tepat waktu.\nHari 2: selesai 30 menit lebih lambat. Peserta antusias.');
+});

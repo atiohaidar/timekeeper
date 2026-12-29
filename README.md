@@ -8,7 +8,7 @@ Susun rundown seperti di Excel, jalankan acaranya, lalu unduh LPJ-nya.
 2. **Jalankan.** Satu tombol untuk pindah sesi, dengan sisa waktu, keterlambatan, sesi berikutnya, dan usulan pemotongan bila akan menabrak jam terkunci. Ada layar terpisah untuk pembicara.
 3. **LPJ.** Rencana, jam nyata, selisih, dan ringkasan terisi dari catatan tadi. Bisa diedit, lalu diunduh sebagai Word, Excel, atau PDF.
 
-Data tersimpan di browser perangkat yang dipakai dan tidak dikirim ke mana pun. Unduh Excel untuk cadangan atau pindah perangkat.
+Data tersimpan di browser perangkat yang dipakai dan tidak dikirim ke server mana pun. Untuk membuka rundown di HP atau perangkat lain, pakai Bagikan, lalu Salin tautan. Isi rundown ada di dalam tautan itu, jadi siapa pun yang memegang tautannya bisa membacanya. Tautan adalah salinan: perubahan sesudahnya tidak ikut terkirim.
 
 ## Menjalankan
 
