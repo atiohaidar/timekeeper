@@ -31,16 +31,16 @@
   let tekan = false, jadwal = 0; addEventListener('pointerdown', () => { tekan = true; }, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { tekan = false; }, true);
   TK.nanti = () => { clearTimeout(jadwal); jadwal = setTimeout(() => tekan ? TK.nanti() : TK.render(), 160); };
   addEventListener('change', () => { TK.tunda = true; }, true); addEventListener('change', () => { TK.tunda = false; });
-  TK.ubah = (fn, label, rep) => {
+  TK.ubah = (fn, label, rep, nama) => {
     const before = JSON.stringify(TK.ev); fn(TK.ev, TK.hari()); TK.ev.days.forEach(C.segarkan);
     if (JSON.stringify(TK.ev) === before) return false;
-    TK.undoS.push({ s: before, day: TK.day, rep }); if (TK.undoS.length > 200) TK.undoS.shift(); TK.redoS = []; simpanUndo();
-    TK.simpan(); if (TK.tunda) TK.nanti(); else TK.render(); if (label) TK.toast(label, 'Urungkan', TK.undo); return true;
+    TK.undoS.push({ s: before, day: TK.day, rep, n: nama || label }); if (TK.undoS.length > 200) TK.undoS.shift(); TK.redoS = []; simpanUndo();
+    TK.simpan(); TK.toast(''); if (TK.tunda) TK.nanti(); else TK.render(); if (label) TK.toast(label, 'Urungkan', TK.undo); return true;
   };
   const balik = (dari, ke) => {
-    const x = dari.pop(); if (!x) return; ke.push({ s: JSON.stringify(TK.ev), day: TK.day, rep: x.rep });
+    const x = dari.pop(); if (!x) return; ke.push({ s: JSON.stringify(TK.ev), day: TK.day, rep: x.rep, n: x.n });
     const e = JSON.parse(x.s); if (!x.rep) { const N = Object.fromEntries(TK.ev.days.flatMap(d => d.rows.map(r => [r.id, r.note]))); e.rep = TK.ev.rep; for (const d of e.days) for (const r of d.rows) if (N[r.id] != null) r.note = N[r.id]; }
-    const i = TK.db.events.findIndex(y => y.id === TK.ev.id); TK.db.events[i] = TK.ev = e; TK.day = Math.min(x.day, e.days.length - 1); TK.simpan(); simpanUndo(); TK.toast(''); TK.render();
+    const i = TK.db.events.findIndex(y => y.id === TK.ev.id); TK.db.events[i] = TK.ev = e; TK.day = Math.min(x.day, e.days.length - 1); TK.simpan(); simpanUndo(); TK.toast(''); TK.render(); const n = (x.n || '').replace(/\.? ?(Jam menyesuaikan|Pilih tempat).*$/, '').replace(/\.$/, ''); if (dari === TK.undoS) { if (n || TK.view === 'jalan') TK.toast(n ? `Dibatalkan: ${n}` : 'Dibatalkan.', 'Ulangi', TK.redo); }
   };
   TK.undo = () => balik(TK.undoS, TK.redoS); TK.redo = () => balik(TK.redoS, TK.undoS);
   TK.pilihAcara = id => { TK.db.cur = id; TK.ev = TK.db.events.find(e => e.id === id); TK.day = 0; TK.undoS = []; TK.redoS = []; TK.simpan(); TK.go('susun'); };
@@ -50,7 +50,7 @@
   let tt; TK.toast = (msg, btn, fn) => {
     const el = $('#toast'); clearTimeout(tt); el.hidden = !msg; if (!msg) return;
     el.innerHTML = `<span>${esc(msg)}</span>` + (btn ? `<button>${esc(btn)}</button>` : ''); if (btn) $('button', el).onclick = () => { el.hidden = true; fn(); };
-    tt = setTimeout(() => el.hidden = true, 7000);
+    tt = setTimeout(() => el.hidden = true, btn ? 7000 : 4500);
   };
   TK.menu = (at, items) => {
     const m = $('#menu'), asal = document.activeElement; m.innerHTML = items.map((x, i) => x === '-' ? '<hr>' : x.info ? `<small>${esc(x.info)}</small>` : `<button role="menuitem" data-i="${i}" class="${x.bad ? 'dangertext' : ''}"><span>${esc(x.t)}</span>${x.k ? `<kbd>${x.k}</kbd>` : ''}</button>`).join('');

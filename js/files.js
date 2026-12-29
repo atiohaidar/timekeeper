@@ -25,31 +25,51 @@
   }
   /** Satukan beberapa lembar jadi beberapa hari dengan kolom yang sama namanya disatukan. */
   function gabung(H) {
-    const out = H[0]; for (const h of H.slice(1)) { out.judul ||= h.judul; out.tempat ||= h.tempat; const peta = {}; for (const c of h.cols) { let a = out.cols.find(y => y.name.toLowerCase() === c.name.toLowerCase()); if (!a) { a = c; if (out.cols.some(y => y.id === a.id)) a.id = C.uid(); out.cols.push(a); } peta[c.id] = a.id; } for (const d of h.days) { for (const r of d.rows) r.c = Object.fromEntries(Object.entries(r.c).map(([k, v]) => [peta[k] || k, v])); out.days.push(d); } }
+    const out = H[0]; for (const h of H.slice(1)) { out.judul ||= h.judul; out.tempat ||= h.tempat; out.org ||= h.org; const peta = {}; for (const c of h.cols) { let a = out.cols.find(y => y.name.toLowerCase() === c.name.toLowerCase()); if (!a) { a = c; if (out.cols.some(y => y.id === a.id)) a.id = C.uid(); out.cols.push(a); } peta[c.id] = a.id; } for (const d of h.days) { for (const r of d.rows) r.c = Object.fromEntries(Object.entries(r.c).map(([k, v]) => [peta[k] || k, v])); out.days.push(d); } }
     return out;
+  }
+  // ---------- tautan salinan: seluruh rundown ada di dalam tautannya, tidak lewat server ----------
+  const alir = async (data, S) => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(S)).arrayBuffer());
+  TK.bisaTautan = /^http/.test(location.protocol) && 'CompressionStream' in window;
+  TK.tautan = async () => { const u = await alir(JSON.stringify(TK.ev), new CompressionStream('deflate-raw')); let s = ''; for (const b of u) s += String.fromCharCode(b); return location.origin + location.pathname + '#d=' + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  TK.bukaTautan = async h => {
+    try {
+      const u = Uint8Array.from(atob(h.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), x = JSON.parse(new TextDecoder().decode(await alir(u, new DecompressionStream('deflate-raw')))), ev = bersih(x), lama = TK.db.events.find(e => e.id === ev.id);
+      const n = ev.days.reduce((n, d) => n + d.rows.length, 0), baru = () => { if (lama) ev.id = C.uid(); TK.tambahAcara(ev); TK.toast('Rundown dibuka. Ini salinan, perubahanmu tidak mengubah punya pengirim.'); };
+      TK.dialog(`<h2>${esc(ev.name || 'Rundown')}</h2><p class="help">${n} sesi${ev.days[0].date ? ', ' + esc(C.tanggal(ev.days[0].date)) : ''}. ${lama ? 'Rundown ini sudah ada di perangkat ini. Ganti dengan versi dari tautan?' : 'Buka salinannya di perangkat ini?'}</p><div class="end"><button type="button" data-no>Batal</button>${lama ? '<button type="button" id="tB">Simpan sebagai salinan</button>' : ''}<button type="button" class="pri" data-ok id="tG">${lama ? 'Ganti versiku' : 'Buka'}</button></div>`, d => {
+        if (lama) TK.$('#tB').onclick = () => { d.close(); baru(); }; TK.$('#tG').onclick = () => { d.close(); if (lama) { TK.db.events = TK.db.events.filter(e => e !== lama); TK.tambahAcara(ev); TK.toast('Rundown diganti dengan versi dari tautan.'); } else baru(); };
+      });
+    } catch (e) { TK.toast('Tautannya tidak lengkap atau rusak. Minta dikirim ulang.'); }
+  };
+  /** Isi tautan datang dari orang lain: ambil hanya bagian yang dikenal, dengan jenis yang benar. */
+  function bersih(x) {
+    const S = (v, n = 2000) => typeof v === 'string' ? v.slice(0, n) : '', N = v => Number.isFinite(v) ? v : null, id = v => /^[\w-]{1,40}$/.test(v) ? v : C.uid(); if (!Array.isArray(x?.days) || !x.days.length) throw new Error('kosong');
+    const cols = (Array.isArray(x.cols) ? x.cols : []).slice(0, 40).map(c => ({ id: id(c.id), name: S(c.name, 80) })), rep = {}; for (const k of ['peserta', 'ringkasan', 'ringkasan0', 'kendala', 'kendala0', 'saran', 'org', 'kota', 'tgl', 'j1', 'n1', 'i1', 'j2', 'n2', 'i2', 'j3', 'n3', 'i3']) if (typeof x.rep?.[k] === 'string') rep[k] = S(x.rep[k], 20000);
+    return { id: id(x.id), name: S(x.name, 200), place: S(x.place, 200), cols, rep, days: x.days.slice(0, 60).map(d => ({ ...C.hariBaru(), id: id(d.id), date: /^\d{4}-\d\d-\d\d$/.test(d.date) ? d.date : '', start: N(d.start) ?? 480, mid: N(d.mid), end0: N(d.end0), isi: !!d.isi, rows: (Array.isArray(d.rows) ? d.rows : []).slice(0, 500).map(r => ({ ...C.barisBaru(), id: id(r.id), t: S(r.t, 500), d: N(r.d), l: N(r.l), a: N(r.a), z: N(r.z), b: N(r.b), q: N(r.q), d0: N(r.d0), skip: !!r.skip, oa: !!r.oa, oz: !!r.oz, note: S(r.note), c: Object.fromEntries(cols.map(c => [c.id, S(r.c?.[c.id])]).filter(x => x[1])), ...(typeof r.kd === 'boolean' ? { kd: r.kd } : {}) })) })) };
   }
   const tempatSama = (ev, cols) => { const peta = {}; for (const c of cols) { let a = ev.cols.find(y => y.name.toLowerCase() === c.name.toLowerCase() || (c.id.length < 4 && y.id === c.id)); if (!a) { a = { ...c, id: ev.cols.some(y => y.id === c.id) ? C.uid() : c.id }; ev.cols.push(a); } peta[c.id] = a.id; } return peta; };
   const jumlah = x => x.days.reduce((n, d) => n + d.rows.length, 0);
-  function pasang(x, cara, nama) {
+  function pasang(x, cara, nama, di) {
     TK.ubah((ev, day) => {
       const peta = cara === 'ganti' ? (ev.cols = x.cols.length ? x.cols.map(c => ({ ...c })) : ev.cols, null) : tempatSama(ev, x.cols);
       if (peta) for (const d of x.days) for (const r of d.rows) r.c = Object.fromEntries(Object.entries(r.c).map(([k, v]) => [peta[k], v]));
-      if (cara === 'ganti') { x.days.forEach((d, i) => { d.date ||= i === 0 ? ev.days[0].date : ''; }); ev.days = x.days; if (!ev.name) ev.name = x.judul || nama || ''; if (!ev.place) ev.place = x.tempat || ''; TK.day = 0; }
-      else { for (const r of x.days[0].rows) day.rows.push(r); if (x.days.length > 1) ev.days.splice(TK.day + 1, 0, ...x.days.slice(1)); }
+      if (cara === 'ganti') { x.days.forEach((d, i) => { d.date ||= i === 0 ? ev.days[0].date : ''; }); ev.days = x.days; if (!ev.name) ev.name = x.judul || nama || ''; if (!ev.place) ev.place = x.tempat || ''; if (x.org) ev.rep.org ??= x.org; TK.day = 0; }
+      else { day.rows.splice(cara === 'sisip' ? di : day.rows.length, 0, ...x.days[0].rows); if (x.days.length > 1) ev.days.splice(TK.day + 1, 0, ...x.days.slice(1)); }
     });
     const n = jumlah(x), kosong = x.days.reduce((k, d) => k + d.rows.filter(r => r.d == null).length, 0);
     TK.toast(`${n} sesi masuk${x.days.length > 1 ? ` untuk ${x.days.length} hari` : ''}.` + (kosong ? ` ${kosong} sesi belum ada durasinya.` : ' Jam sudah dihitung.'), 'Urungkan', TK.undo);
   }
-  TK.masuk = (x, nama, bawah) => {
+  TK.masuk = (x, nama, di) => {
+    const n = TK.hari().rows.length, tengah = di != null && di < n && TK.hari().rows[di].a == null, bawah = di != null && !tengah;
     if (!TK.ev.days.some(d => d.rows.length)) return pasang(x, 'ganti', nama);
-    TK.dialog(`<h2>${jumlah(x)} sesi terbaca</h2><p class="help">Acara ini sudah berisi jadwal. Mau diapakan?</p><div class="end"><button type="button" data-no class="l">Batal</button><button type="button" id="mT" class="${bawah ? 'pri' : ''}">Tambah di bawah</button><button type="button" id="mB">Jadikan acara baru</button><button type="button" id="mG" class="${bawah ? '' : 'pri'}">Ganti jadwal</button></div>`, d => {
-      TK.$('.pri', d).focus(); TK.$('#mG').onclick = () => { d.close(); pasang(x, 'ganti', nama); }; TK.$('#mT').onclick = () => { d.close(); pasang(x, 'tambah'); };
-      TK.$('#mB').onclick = () => { d.close(); TK.tambahAcara(C.acaraBaru({ name: x.judul || nama || 'Acara baru', place: x.tempat || '', cols: x.cols, days: x.days })); };
+    TK.dialog(`<h2>${jumlah(x)} sesi terbaca</h2><p class="help">Acara ini sudah berisi jadwal. Mau diapakan?</p><div class="end"><button type="button" data-no class="l">Batal</button><button type="button" id="mT" class="${bawah ? 'pri' : ''}">Tambah di bawah</button>${tengah ? `<button type="button" id="mS" class="pri">Sisipkan sebelum sesi ${di + 1}</button>` : ''}<button type="button" id="mB" class="${di == null ? 'pri' : ''}">Jadikan acara baru</button><button type="button" id="mG" class="dangertext">Ganti jadwal</button></div>`, d => {
+      TK.$('.pri', d).focus(); if (tengah) TK.$('#mS').onclick = () => { d.close(); pasang(x, 'sisip', '', di); }; TK.$('#mG').onclick = () => { d.close(); pasang(x, 'ganti', nama); }; TK.$('#mT').onclick = () => { d.close(); pasang(x, 'tambah'); };
+      TK.$('#mB').onclick = () => { d.close(); TK.tambahAcara(C.acaraBaru({ name: x.judul || nama || 'Acara baru', place: x.tempat || '', cols: x.cols, days: x.days, rep: x.org ? { org: x.org } : {} })); };
     });
   };
   TK.bukaFile = async f => { if (!f) return; TK.toast('Membaca ' + f.name + '...'); try { const { x, nama } = await bacaFile(f); TK.toast(''); TK.masuk(x, nama); } catch (e) { TK.toast(e.message || 'Berkas tidak terbaca.'); } };
-  TK.tempel = () => TK.dialog(`<h2>Tempel rundown</h2><p class="help">Salin tabelnya dari Excel, Google Sheets, atau WhatsApp, lalu tempel di sini. Judul kolom ikut terbaca.</p><textarea id="px" rows="9" placeholder="08.00-08.30   Registrasi   Budi"></textarea><p id="pm" class="dangertext"></p><div class="end"><button type="button" data-no>Batal</button><button type="button" data-ok class="pri" id="po">Masukkan</button></div>`, d => {
-    TK.$('#px').focus(); TK.$('#po').onclick = () => { const x = C.bacaRundown(C.pecah(TK.$('#px').value)); if (!x) { TK.$('#pm').textContent = 'Belum terbaca sebagai rundown. Tiap baris butuh nama kegiatan dan jam atau durasi.'; return; } d.close(); TK.masuk(x); };
+  TK.tempel = () => TK.dialog(`<h2>Tempel rundown</h2><p class="help">Salin tabelnya dari Excel, Google Sheets, atau WhatsApp, lalu tempel di sini. Judul kolom ikut terbaca.</p><textarea id="px" rows="9" placeholder="Tekan lama di sini, lalu pilih Tempel. Contoh isinya:&#10;08.00-08.30 Registrasi (Budi)"></textarea><p id="pm" class="dangertext"></p><div class="end"><button type="button" data-no>Batal</button><button type="button" data-ok class="pri" id="po">Masukkan</button></div>`, d => {
+    TK.$('#px').focus(); navigator.clipboard?.readText?.().then(t => { const p = TK.$('#px'); if (p && !p.value && t && C.bacaRundown(C.pecah(t))) p.value = t; }).catch(() => {}); TK.$('#po').onclick = () => { const x = C.bacaRundown(C.pecah(TK.$('#px').value)); if (!x) { TK.$('#pm').textContent = 'Belum terbaca sebagai rundown. Tiap baris butuh nama kegiatan dan jam atau durasi.'; return; } d.close(); TK.masuk(x); };
   });
 
   // ---------- keluar ----------
@@ -61,31 +81,36 @@
   TK.unduhExcel = async () => {
     await skrip('vendor/exceljs.min.js'); const wb = new ExcelJS.Workbook(), ev = TK.ev;
     ev.days.forEach((d, i) => {
-      const ws = lembar(wb, labelHari(d, i), ev.cols.length > 2); ws.addRow([ev.name || 'Rundown acara']).font = { bold: true, size: 14 }; ws.addRow([[C.tanggal(d.date), ev.place].filter(Boolean).join(', ')]); ws.addRow([]);
+      const ws = lembar(wb, labelHari(d, i), ev.cols.length > 2); ws.addRow([ev.name || 'Rundown acara']).font = { bold: true, size: 14 }; ws.addRow([[ev.rep.org, C.tanggal(d.date), ev.place].filter(Boolean).join(', ')]); ws.addRow([]);
       ws.addRow(['No', 'Mulai', 'Selesai', 'Durasi (menit)', 'Kegiatan', ...ev.cols.map(c => c.name)]); gaya(ws, 4, [5, 9, 9, 10, 38, ...ev.cols.map(() => 24)]); ws.pageSetup.printTitlesRow = '4:4';
       const V = C.hitung(d, null).filter(o => !o.r.skip); V.forEach((o, n) => {
         const k = 5 + n, s = (o.s % 1440) / 1440, e = (o.e % 1440) / 1440;
         const r = ws.addRow([n + 1, n && o.r.l == null ? { formula: `C${k - 1}`, result: s } : s, { formula: `MOD(B${k}+D${k}/1440,1)`, result: e }, o.r.d ?? null, o.r.t, ...ev.cols.map(c => o.r.c[c.id] || '')]);
         r.getCell(2).numFmt = r.getCell(3).numFmt = 'hh:mm'; r.eachCell({ includeEmpty: true }, c => { c.border = garis; c.alignment = { vertical: 'top', wrapText: true }; });
       });
-      if (V.length) ws.addRow([null, null, null, { formula: `SUM(D5:D${4 + V.length})`, result: V.reduce((n, o) => n + (o.r.d || 0), 0) }, 'Total']).font = { bold: true };
+      if (V.length) ws.addRow([null, null, 'Total', { formula: `SUM(D5:D${4 + V.length})`, result: V.reduce((n, o) => n + (o.r.d || 0), 0) }, 'menit']).font = { bold: true };
     });
     await simpanWb(wb, namaBerkas('Rundown'));
   };
+  /** Beberapa butir diberi nomor supaya siap masuk laporan. */
+  const nomori = t => { const L = t.split('\n').map(x => x.trim()).filter(Boolean); return L.length < 2 || L.every(x => /^\d+[.)]/.test(x)) ? L.map(x => x.replace(/^[-•*]\s*/, '')).join('\n') : L.map((x, i) => `${i + 1}. ${x.replace(/^([-•*]|\d+[.)])\s*/, '')}`).join('\n'); };
+  const noId = (v, k) => v && /^[\d. ]+$/.test(v) ? `${k} ${v}` : v;
   const isiLPJ = () => {
-    const ev = TK.ev, R = ev.rep; return { ev, judul: 'Laporan Pelaksanaan ' + (ev.name || 'Acara'), ringkas: R.ringkasan ?? C.ringkasan(ev), kendala: R.kendala ?? C.kendala(ev), saran: R.saran || '', info: [['Nama acara', ev.name], ['Tanggal', ev.days.map(d => C.tanggal(d.date)).filter(Boolean).join('; ')], ['Tempat', ev.place], ['Jumlah peserta', /^\d+$/.test(R.peserta || '') ? R.peserta + ' orang' : R.peserta]].filter(x => x[1]), kota: [R.kota, R.tgl ?? C.tanggal(ev.days.at(-1).date).replace(/^\S+,\s*/, '')].filter(Boolean).join(', '),
-      ttd: [[R.j1 ?? 'Ketua Panitia', R.n1, R.i1], [R.j2 ?? 'Sekretaris', R.n2, R.i2]].filter(x => x[0] || x[1]), tahu: R.n3 || R.j3 ? [R.j3 || '', R.n3, R.i3] : null };
+    const ev = TK.ev, R = ev.rep; return { ev, org: R.org || '', pic: C.kolomOrang(ev)[0]?.name || 'PIC', judul: 'Laporan Pelaksanaan ' + (ev.name || 'Acara'), ringkas: R.ringkasan ?? C.ringkasan(ev), kendala: nomori(R.kendala ?? C.kendala(ev)), saran: nomori(R.saran || ''), info: [['Nama acara', ev.name], ['Tanggal', ev.days.map(d => C.tanggal(d.date)).filter(Boolean).join('; ')], ['Tempat', ev.place], ['Jumlah peserta', /^\d+$/.test(R.peserta || '') ? R.peserta + ' orang' : R.peserta]].filter(x => x[1]), kota: [R.kota, R.tgl ?? C.tanggal(ev.days.at(-1).date).replace(/^\S+,\s*/, '')].filter(Boolean).join(', '),
+      ttd: [[R.j1 ?? 'Ketua Panitia', R.n1, noId(R.i1, 'NIM')], [R.j2 ?? 'Sekretaris', R.n2, noId(R.i2, 'NIM')]].filter(x => x[0] || x[1]), tahu: R.n3 || R.j3 ? [R.j3 || '', R.n3, noId(R.i3, 'NIP')] : null };
   };
   const pm = n => n == null ? '-' : n === 0 ? 'Sesuai' : (n > 0 ? '+' : '-') + Math.abs(n) + ' menit';
-  const barisLPJ = d => C.rekap(d).rows.map((o, i) => [String(i + 1), o.r.t, o.r.c.pic || '', o.ps == null ? 'Tambahan' : C.jam(o.ps) + '-' + C.jam(o.pe), o.r.skip ? 'Tidak dilaksanakan' : o.as == null ? '-' : C.jam(o.as) + '-' + C.jam(o.ae), o.r.skip ? '-' : pm(o.dDur), o.r.note || '']);
-  const KOL = ['No', 'Kegiatan', 'PIC', 'Rencana', 'Realisasi', 'Selisih durasi', 'Catatan'];
-  TK.lpj = { isiLPJ, barisLPJ, KOL, pm };
+  const barisLPJ = d => C.rekap(d).rows.map((o, i) => [String(i + 1), o.r.t, o.r.c.pic || '', o.ps == null ? 'Tambahan' : C.jam(o.ps) + '-' + (o.pe == null ? 'selesai' : C.jam(o.pe)), o.r.skip ? 'Tidak dilaksanakan' : o.as == null ? '-' : C.jam(o.as) + '-' + (o.ae == null ? 'berjalan' : C.jam(o.ae)) + (o.tanda ? '*' : ''), o.r.skip || o.kira ? '-' : pm(o.dDur), o.r.note || '']);
+  const BINTANG = '* Jam perkiraan karena tidak dicatat saat acara.', adaKira = () => TK.ev.days.some(d => C.rekap(d).rows.some(o => o.tanda && o.ae != null)), KOL = ['No', 'Kegiatan', 'PIC', 'Rencana', 'Realisasi', 'Selisih durasi', 'Catatan'];
+  const kolom = () => KOL.map((x, i) => i === 2 ? isiLPJ().pic : x);
+  TK.lpj = { isiLPJ, nomori, barisLPJ, KOL, pm };
   TK.lpjExcel = async () => {
     await skrip('vendor/exceljs.min.js'); const wb = new ExcelJS.Workbook(), L = isiLPJ(), ev = TK.ev;
     ev.days.forEach((d, i) => {
-      const ws = lembar(wb, ev.days.length > 1 ? `LPJ Hari ${i + 1}` : 'LPJ', true); ws.addRow([L.judul]).font = { bold: true, size: 14 }; ws.addRow([[C.tanggal(d.date), ev.place, ev.rep.peserta && 'Jumlah peserta: ' + ev.rep.peserta].filter(Boolean).join(' | ')]); ws.addRow([]); ws.addRow(['No', 'Kegiatan', 'PIC', 'Rencana mulai', 'Rencana selesai', 'Realisasi mulai', 'Realisasi selesai', 'Selisih durasi (menit)', 'Catatan']); gaya(ws, 4, [5, 34, 22, 11, 11, 11, 11, 13, 40]);
+      const ws = lembar(wb, ev.days.length > 1 ? `LPJ Hari ${i + 1}` : 'LPJ', true); ws.addRow([(L.org ? L.org + ' - ' : '') + L.judul]).font = { bold: true, size: 14 }; ws.addRow([[C.tanggal(d.date), ev.place, ev.rep.peserta && 'Jumlah peserta: ' + ev.rep.peserta].filter(Boolean).join(' | ')]); ws.addRow([]); ws.addRow(['No', 'Kegiatan', L.pic, 'Rencana mulai', 'Rencana selesai', 'Realisasi mulai', 'Realisasi selesai', 'Selisih durasi (menit)', 'Catatan']); gaya(ws, 4, [5, 34, 22, 11, 11, 11, 11, 13, 40]);
       const jf = m => m == null ? null : (Math.floor(m + 1e-6) % 1440) / 1440;
-      C.rekap(d).rows.forEach((o, n) => { const k = 5 + n, r = ws.addRow([n + 1, o.r.t, o.r.c.pic || '', jf(o.ps), jf(o.pe), jf(o.as), jf(o.ae), o.dDur != null && o.ps != null ? { formula: `ROUND((MOD(G${k}-F${k},1)-MOD(E${k}-D${k},1))*1440,0)`, result: o.dDur } : o.dDur, o.r.skip ? 'Tidak dilaksanakan. ' + (o.r.note || '') : o.r.note || '']); for (let c = 4; c < 8; c++) r.getCell(c).numFmt = 'hh:mm'; r.eachCell({ includeEmpty: true }, c => { c.border = garis; c.alignment = { vertical: 'top', wrapText: true }; }); });
+      C.rekap(d).rows.forEach((o, n) => { const k = 5 + n, r = ws.addRow([n + 1, o.r.t, o.r.c.pic || '', jf(o.ps), jf(o.pe), jf(o.as), jf(o.ae), o.kira ? null : o.dDur != null && o.ps != null ? { formula: `ROUND((MOD(G${k}-F${k},1)-MOD(E${k}-D${k},1))*1440,0)`, result: o.dDur } : o.dDur, o.r.skip ? 'Tidak dilaksanakan. ' + (o.r.note || '') : o.r.note || '']); for (let c = 4; c < 8; c++) r.getCell(c).numFmt = 'hh:mm'; if (o.r.oa) r.getCell(6).numFmt = 'hh:mm"*"'; if (o.r.oz) r.getCell(7).numFmt = 'hh:mm"*"'; r.eachCell({ includeEmpty: true }, c => { c.border = garis; c.alignment = { vertical: 'top', wrapText: true }; }); });
+      if (C.rekap(d).rows.some(o => o.tanda)) ws.addRow([BINTANG]).font = { italic: true };
       if (i === 0) { ws.addRow([]); for (const [h, t] of [['Ringkasan', L.ringkas], ['Kendala', L.kendala], ['Saran', L.saran], ['Tanda tangan', [L.kota, ...L.ttd.concat(L.tahu ? [L.tahu] : []).filter(x => x[1]).map(x => `${x[0]}: ${x[1]}${x[2] ? ` (${x[2]})` : ''}`)].filter(Boolean).join('\n')]]) if (t) { ws.addRow([h]).font = { bold: true }; const r = ws.addRow([t]); ws.mergeCells(r.number, 1, r.number, 9); r.getCell(1).alignment = { wrapText: true, vertical: 'top' }; r.height = 16 * t.split('\n').reduce((n, l) => n + Math.ceil((l.length || 1) / 130), 0) + 4; } }
     });
     await simpanWb(wb, namaBerkas('LPJ'));
@@ -95,22 +120,26 @@
     const P = (t, o = {}) => new D.Paragraph({ spacing: { after: 80 }, ...o, children: [new D.TextRun({ text: t, bold: o.bold, size: o.size })] }), H = t => new D.Paragraph({ heading: D.HeadingLevel.HEADING_2, spacing: { before: 240, after: 80 }, keepNext: true, children: [new D.TextRun({ text: t })] });
     const para = (t, nempel) => t.split('\n').filter(x => x.trim()).map((x, i, A) => /^- /.test(x) ? new D.Paragraph({ bullet: { level: 0 }, keepNext: !!nempel && i === A.length - 1, children: [new D.TextRun(x.slice(2))] }) : P(x, { alignment: D.AlignmentType.JUSTIFIED, keepNext: !!nempel && i === A.length - 1 }));
     const W = [520, 2350, 1500, 1330, 1330, 1130, 1480], sel = (t, i, h) => new D.TableCell({ width: { size: W[i], type: D.WidthType.DXA }, margins: { top: 40, bottom: 40, left: 80, right: 80 }, shading: h ? { fill: 'E9E9E4' } : undefined, children: [new D.Paragraph({ children: [new D.TextRun({ text: t, bold: h, size: 19 })] })] });
-    const tabel = d => new D.Table({ columnWidths: W, width: { size: W.reduce((a, b) => a + b), type: D.WidthType.DXA }, rows: [new D.TableRow({ tableHeader: true, children: KOL.map((t, i) => sel(t, i, true)) }), ...barisLPJ(d).map(r => new D.TableRow({ cantSplit: true, children: r.map((t, i) => sel(t, i)) }))] });
+    const tabel = d => new D.Table({ columnWidths: W, width: { size: W.reduce((a, b) => a + b), type: D.WidthType.DXA }, rows: [new D.TableRow({ tableHeader: true, children: kolom().map((t, i) => sel(t, i, true)) }), ...barisLPJ(d).map(r => new D.TableRow({ cantSplit: true, children: r.map((t, i) => sel(t, i)) }))] });
     const polos = { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, tanpa = { top: polos, bottom: polos, left: polos, right: polos, insideHorizontal: polos, insideVertical: polos };
-    const isi = [new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, alignment: D.AlignmentType.CENTER, spacing: { after: 240 }, children: [new D.TextRun(L.judul)] }), ...L.info.map(([a, b]) => new D.Paragraph({ tabStops: [{ type: D.TabStopType.LEFT, position: 2200 }], children: [new D.TextRun({ text: a + '\t: ' + b })] })), H('Ringkasan'), ...para(L.ringkas)];
+    const isi = [...(L.org ? [P(L.org, { alignment: D.AlignmentType.CENTER, bold: true })] : []), new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, alignment: D.AlignmentType.CENTER, spacing: { after: 240 }, children: [new D.TextRun(L.judul)] }), ...L.info.map(([a, b]) => new D.Paragraph({ tabStops: [{ type: D.TabStopType.LEFT, position: 2200 }], children: [new D.TextRun({ text: a + '\t: ' + b })] })), H('Ringkasan'), ...para(L.ringkas)];
     H && isi.push(H('Realisasi rundown')); ev.days.forEach((d, i) => { if (ev.days.length > 1) isi.push(P(`Hari ${i + 1}${d.date ? ', ' + C.tanggal(d.date) : ''}`, { bold: true, spacing: { before: 160, after: 80 } })); isi.push(tabel(d)); });
+    if (adaKira()) isi.push(new D.Paragraph({ spacing: { before: 60 }, children: [new D.TextRun({ text: BINTANG, italics: true, size: 19 })] }));
     if (L.kendala) isi.push(H('Kendala'), ...para(L.kendala, !L.saran)); if (L.saran) isi.push(H('Saran'), ...para(L.saran, true));
     // tanda tangan menempel ke isi di atasnya supaya tidak sendirian di halaman baru
     const N = (t, o = {}) => new D.Paragraph({ keepNext: true, alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ text: t, bold: o.bold })] }), kol = ([j, n, i]) => [N(j), N(''), N(''), N(''), N(n || '( ........................................ )', { bold: !!n }), ...(i ? [N(i)] : [])];
     const T = (K, w) => new D.Table({ alignment: D.AlignmentType.CENTER, width: { size: w * K.length, type: D.WidthType.DXA }, columnWidths: K.map(() => w), borders: tanpa, rows: [new D.TableRow({ cantSplit: true, children: K.map(k => new D.TableCell({ borders: tanpa, width: { size: w, type: D.WidthType.DXA }, children: kol(k) })) })] });
-    isi.push(new D.Paragraph({ keepNext: true, spacing: { before: 280, after: 120 }, alignment: D.AlignmentType.RIGHT, children: [new D.TextRun(L.kota)] })); if (L.ttd.length) isi.push(T(L.ttd, 9640 / Math.max(2, L.ttd.length)));
-    if (L.tahu) isi.push(new D.Paragraph({ keepNext: true, alignment: D.AlignmentType.CENTER, spacing: { before: 200 }, children: [new D.TextRun('Mengetahui,')] }), T([L.tahu], 4820));
+    const blok = [new D.Paragraph({ spacing: { before: 200, after: 120 }, alignment: D.AlignmentType.RIGHT, children: [new D.TextRun(L.kota)] })]; if (L.ttd.length) blok.push(T(L.ttd, 9640 / Math.max(2, L.ttd.length)));
+    if (L.tahu) blok.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { before: 200 }, children: [new D.TextRun('Mengetahui,')] }), T([L.tahu], 4820)); blok.push(new D.Paragraph({}));
+    isi.push(new D.Table({ width: { size: 9640, type: D.WidthType.DXA }, columnWidths: [9640], borders: tanpa, rows: [new D.TableRow({ cantSplit: true, children: [new D.TableCell({ borders: tanpa, width: { size: 9640, type: D.WidthType.DXA }, children: blok })] })] }));
     const doc = new D.Document({ styles: { default: { document: { run: { font: 'Calibri', size: 22 } }, heading1: { run: { font: 'Calibri', size: 32, bold: true, color: '000000' } }, heading2: { run: { font: 'Calibri', size: 25, bold: true, color: '000000' } } } }, sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1133, bottom: 1133, left: 1133, right: 1133 } } }, children: isi }] });
     unduh(await D.Packer.toBlob(doc), namaBerkas('LPJ') + '.docx');
   };
   const ttd = ([j, n, i]) => `<div>${esc(j)}\n\n\n\n<b>${esc(n || '( ........................................ )')}</b>${i ? '\n' + esc(i) : ''}</div>`;
-  const tab = (h, b) => `<table><thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.map(r => `<tr>${r.map(x => `<td${/^\d\d:\d\d-\d\d:\d\d$/.test(x) ? ' style="white-space:nowrap"' : ''}>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const cetak = (html, judul) => { TK.$('#print').innerHTML = html; const t = document.title; document.title = judul; print(); document.title = t; };
-  TK.cetakRundown = () => { const ev = TK.ev; cetak(`<h1>${esc(ev.name || 'Rundown acara')}</h1><p class="c">${esc(ev.place)}</p>` + ev.days.map((d, i) => `<h2>${ev.days.length > 1 ? `Hari ${i + 1} ` : ''}${esc(C.tanggal(d.date))}</h2>` + tab(['No', 'Waktu', 'Kegiatan', ...ev.cols.map(c => c.name)], C.hitung(d, null).filter(o => !o.r.skip).map((o, n) => [n + 1, C.jam(o.s) + '-' + C.jam(o.e), o.r.t, ...ev.cols.map(c => o.r.c[c.id] || '')]))).join(''), namaBerkas('Rundown')); };
-  TK.lpjCetak = () => { const L = isiLPJ(); cetak(`<h1>${esc(L.judul)}</h1>${L.info.map(([a, b]) => `<p style="margin:0"><b>${esc(a)}:</b> ${esc(b)}</p>`).join('')}<h2>Ringkasan</h2><p>${esc(L.ringkas)}</p><h2>Realisasi rundown</h2>${TK.ev.days.map((d, i) => (TK.ev.days.length > 1 ? `<p><b>Hari ${i + 1} ${esc(C.tanggal(d.date))}</b></p>` : '') + tab(KOL, barisLPJ(d))).join('')}${L.kendala ? `<h2>Kendala</h2><p>${esc(L.kendala)}</p>` : ''}${L.saran ? `<h2>Saran</h2><p>${esc(L.saran)}</p>` : ''}<div class="ttd"><p style="text-align:right">${esc(L.kota)}</p><div class="sign">${L.ttd.map(ttd).join('')}</div>${L.tahu ? `<p class="c" style="margin-top:12pt">Mengetahui,</p><div class="sign" style="margin-top:0">${ttd(L.tahu)}</div>` : ''}</div>`, namaBerkas('LPJ')); };
+  const tab = (h, b) => `<table><thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.map(r => `<tr>${r.map(x => `<td${/^\d\d:\d\d-(\d\d:\d\d|selesai|berjalan)\*?$/.test(x) ? ' style="white-space:nowrap"' : ''}>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  let isiCetak = null; const cetak = f => { isiCetak = f; print(); }; // Ctrl+P biasa mencetak hal yang sama dengan tombolnya
+  let judulLama = ''; addEventListener('beforeprint', () => { const [html, judul] = (isiCetak || (TK.view === 'lpj' ? htmlLPJ : htmlRundown))(); TK.$('#print').innerHTML = html; judulLama ||= document.title; document.title = judul; }); addEventListener('afterprint', () => { isiCetak = null; if (judulLama) document.title = judulLama; judulLama = ''; });
+  TK.cetakRundown = () => cetak(htmlRundown); TK.lpjCetak = () => cetak(htmlLPJ);
+  const htmlRundown = () => { const ev = TK.ev; return [`${ev.rep.org ? `<p class="c"><b>${esc(ev.rep.org)}</b></p>` : ''}<h1>${esc(ev.name || 'Rundown acara')}</h1><p class="c">${esc(ev.place)}</p>` + ev.days.map((d, i) => `<h2>${ev.days.length > 1 ? `Hari ${i + 1} ` : ''}${esc(C.tanggal(d.date))}</h2>` + tab(['No', 'Waktu', 'Kegiatan', ...ev.cols.map(c => c.name)], C.hitung(d, null).filter(o => !o.r.skip).map((o, n) => [n + 1, C.jam(o.s) + '-' + (o.r.d == null ? 'selesai' : C.jam(o.e)), o.r.t, ...ev.cols.map(c => o.r.c[c.id] || '')]))).join(''), namaBerkas('Rundown')]; };
+  const htmlLPJ = () => { const L = isiLPJ(); return [`${L.org ? `<p class="c"><b>${esc(L.org)}</b></p>` : ''}<h1>${esc(L.judul)}</h1>${L.info.map(([a, b]) => `<p style="margin:0"><b>${esc(a)}:</b> ${esc(b)}</p>`).join('')}<h2>Ringkasan</h2><p>${esc(L.ringkas)}</p><h2>Realisasi rundown</h2>${TK.ev.days.map((d, i) => (TK.ev.days.length > 1 ? `<p><b>Hari ${i + 1} ${esc(C.tanggal(d.date))}</b></p>` : '') + tab(kolom(), barisLPJ(d))).join('')}${adaKira() ? `<p><i>${BINTANG}</i></p>` : ''}${L.kendala ? `<h2>Kendala</h2><p>${esc(L.kendala)}</p>` : ''}${L.saran ? `<h2>Saran</h2><p>${esc(L.saran)}</p>` : ''}<div class="ttd"><p style="text-align:right">${esc(L.kota)}</p><div class="sign">${L.ttd.map(ttd).join('')}</div>${L.tahu ? `<p class="c" style="margin-top:12pt">Mengetahui,</p><div class="sign" style="margin-top:0">${ttd(L.tahu)}</div>` : ''}</div>`, namaBerkas('LPJ')]; };
 })();
