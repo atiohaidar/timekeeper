@@ -23,15 +23,24 @@
   TK.now = () => { const d = TK.hari(); return C.mulaiHari(d) ? C.keMenit(d, Date.now()) : (Date.now() - C.tengahMalam(Date.now())) / C.MENIT; };
   TK.hitung = d => C.hitung(d || TK.hari(), C.mulaiHari(d || TK.hari()) ? C.keMenit(d || TK.hari(), Date.now()) : null);
   /** Semua perubahan lewat sini supaya bisa diurungkan. */
-  TK.ubah = (fn, label) => {
+  const simpanUndo = () => { try { sessionStorage.setItem('tk.undo', JSON.stringify({ id: TK.ev.id, u: TK.undoS.slice(-15) })); } catch (e) { /* penuh */ } };
+  TK.muatUndo = () => { try { const x = JSON.parse(sessionStorage.getItem('tk.undo')); if (x?.id === TK.ev.id) TK.undoS = x.u; } catch (e) { /* kosong */ } };
+  /** Ketikan catatan dan isian laporan: langsung tersimpan tanpa menggambar ulang halaman. */
+  TK.catat = fn => { fn(TK.ev, TK.hari()); TK.simpan(); };
+  /** Gambar ulang setelah klik yang sedang terjadi selesai, supaya kotak atau tombol yang dituju tidak hilang di tengah klik. */
+  let tekan = false, jadwal = 0; addEventListener('pointerdown', () => { tekan = true; }, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { tekan = false; }, true);
+  TK.nanti = () => { clearTimeout(jadwal); jadwal = setTimeout(() => tekan ? TK.nanti() : TK.render(), 160); };
+  addEventListener('change', () => { TK.tunda = true; }, true); addEventListener('change', () => { TK.tunda = false; });
+  TK.ubah = (fn, label, rep) => {
     const before = JSON.stringify(TK.ev); fn(TK.ev, TK.hari()); TK.ev.days.forEach(C.segarkan);
     if (JSON.stringify(TK.ev) === before) return false;
-    TK.undoS.push({ s: before, day: TK.day }); if (TK.undoS.length > 200) TK.undoS.shift(); TK.redoS = [];
-    TK.simpan(); TK.render(); if (label) TK.toast(label, 'Urungkan', TK.undo); return true;
+    TK.undoS.push({ s: before, day: TK.day, rep }); if (TK.undoS.length > 200) TK.undoS.shift(); TK.redoS = []; simpanUndo();
+    TK.simpan(); if (TK.tunda) TK.nanti(); else TK.render(); if (label) TK.toast(label, 'Urungkan', TK.undo); return true;
   };
   const balik = (dari, ke) => {
-    const x = dari.pop(); if (!x) return; ke.push({ s: JSON.stringify(TK.ev), day: TK.day });
-    const e = JSON.parse(x.s), i = TK.db.events.findIndex(y => y.id === TK.ev.id); TK.db.events[i] = TK.ev = e; TK.day = Math.min(x.day, e.days.length - 1); TK.simpan(); TK.toast(''); TK.render();
+    const x = dari.pop(); if (!x) return; ke.push({ s: JSON.stringify(TK.ev), day: TK.day, rep: x.rep });
+    const e = JSON.parse(x.s); if (!x.rep) { const N = Object.fromEntries(TK.ev.days.flatMap(d => d.rows.map(r => [r.id, r.note]))); e.rep = TK.ev.rep; for (const d of e.days) for (const r of d.rows) if (N[r.id] != null) r.note = N[r.id]; }
+    const i = TK.db.events.findIndex(y => y.id === TK.ev.id); TK.db.events[i] = TK.ev = e; TK.day = Math.min(x.day, e.days.length - 1); TK.simpan(); simpanUndo(); TK.toast(''); TK.render();
   };
   TK.undo = () => balik(TK.undoS, TK.redoS); TK.redo = () => balik(TK.redoS, TK.undoS);
   TK.pilihAcara = id => { TK.db.cur = id; TK.ev = TK.db.events.find(e => e.id === id); TK.day = 0; TK.undoS = []; TK.redoS = []; TK.simpan(); TK.go('susun'); };

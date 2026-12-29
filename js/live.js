@@ -1,49 +1,57 @@
 /* Tahap Jalankan: satu tombol besar, telat berapa, siapa berikutnya. */
 (function () {
   'use strict';
-  const C = Core, { $, esc } = TK; let bunyi = null, sudah = '', kunciLayar = null;
+  const C = Core, { $, esc } = TK; let ketuk = -9999, bunyi = null, sudah = '', kunciLayar = null;
   const mmss = s => { const a = Math.abs(s), h = Math.floor(a / 3600), p = n => String(n).padStart(2, '0'); return (h ? h + ':' : '') + p(Math.floor(a / 60) % 60) + ':' + p(a % 60); };
   function keadaan() {
     const day = TK.hari(), H = TK.hitung(day), now = TK.now(), c = H.find(o => C.jalan(o.r)), W = H.filter(o => C.tunggu(o.r)), on = C.mulaiHari(day);
-    const x = { day, H, now, c, on, n: c ? W[0] : W[1], cur: c || W[0], telat: C.telat(day, H), habis: on && !c && !W.length };
+    const x = { day, H, now, c, on, n: c ? W[0] : W[1], cur: c || W[0], telat: C.telat(day, H), jujur: C.hitung(day, C.keMenit(day, Date.now()), true), habis: on && !c && !W.length };
     if (c) { x.sisa = Math.round((c.s + (c.r.d || 0) - now) * 60); x.total = (c.r.d || 0) * 60; } else if (x.cur && on) x.sisa = Math.round((x.cur.s - now) * 60);
     return x;
   }
   const kataTelat = n => n > 0 ? `Telat ${C.lama(n)}` : n < 0 ? `Lebih cepat ${C.lama(-n)}` : 'Tepat waktu';
   TK.jalan = el => {
     const day = TK.hari(); if (!day.rows.length) { el.innerHTML = `<div class="empty"><h1>Belum ada rundown</h1><p class="help">Isi dulu jadwalnya di Susun, lalu kembali ke sini saat acara mulai.</p><div class="row"><button class="pri" id="kS">Ke Susun</button></div></div>`; $('#kS').onclick = () => TK.go('susun'); return; }
-    const k = keadaan(), usai = [...day.rows].reverse().find(r => C.selesai(r)), molor = usai ? Math.round((usai.z - usai.a) / C.MENIT - (usai.d0 ?? 0)) : 0;
-    el.innerHTML = `<div class="live"><section class="now" aria-live="off">${k.habis ? `<p class="t">Acara selesai</p><p class="who">Berakhir ${C.jam(C.akhir(k.H))}, rencana ${C.jam(day.end0)}.</p><button class="pri" id="kL" style="min-height:56px">Lihat LPJ</button><button id="lU">Urungkan</button>`
+    const k = keadaan(), usai = [...day.rows].reverse().find(r => C.selesai(r)), molor = usai ? C.lt(C.keMenit(day, usai.z)) - C.lt(C.keMenit(day, usai.a)) - (usai.d0 ?? 0) : 0, hr = TK.ev.days.length > 1 ? `Hari ${TK.day + 1}` : 'Acara', lanjutHari = TK.ev.days.findIndex((d, i) => i > TK.day && d.rows.length && !d.rows.some(C.selesai));
+    if (day.isi && !k.habis && !k.c) { el.innerHTML = `<div class="empty"><h1>Jam nyata acara ini diisi lewat LPJ</h1><p class="help">Lanjutkan mengisinya di LPJ, atau hapus jam yang sudah diisi kalau acaranya baru akan dijalankan.</p><div class="row"><button class="pri" id="kS">Ke LPJ</button><button id="kH">Jalankan dari awal</button></div></div>`; $('#kS').onclick = () => TK.go('lpj'); $('#kH').onclick = () => TK.ubah((ev, d) => C.hapusCatatan(d), 'Jam yang tercatat dihapus.'); return; }
+    el.innerHTML = `<div class="live"><section class="now" aria-live="off">${k.habis ? `<p class="t">${hr} selesai</p><p class="who">Berakhir ${C.jam(C.akhir(k.H))}, rencana ${C.jam(day.end0)}.</p>${lanjutHari > 0 ? `<button class="pri" id="kN" style="min-height:56px">Ke Hari ${lanjutHari + 1}</button><button id="kL">Lihat LPJ</button>` : '<button class="pri" id="kL" style="min-height:56px">Lihat LPJ</button>'}<button id="lU">Urungkan</button>`
       : `<div><p class="t">${esc(k.on && !k.c ? `Jeda sebelum ${k.cur.r.t}` : k.cur.r.t)}</p><p class="who">${esc(k.cur.r.c.pic || '')}</p></div>
-      <div><div class="big" id="big"></div><p class="who" id="sub"></p></div><div class="meter" ${k.c ? '' : 'hidden'}><i id="mt"></i></div><p class="state" id="st"></p><div class="cut" id="cut" hidden></div>
+      <div><div class="big" id="big"></div><p class="who"><span id="sub"></span>${k.c ? ` <button class="flat kcl" id="lB">Mulai ${C.jam(C.keMenit(day, k.c.r.a))}, betulkan</button>` : ''}</p></div><div class="meter" ${k.c ? '' : 'hidden'}><i id="mt"></i></div><p class="state" id="st"></p>${!k.on && day.date && day.date !== C.isoLokal(new Date()) ? `<p class="cut">Ini jadwal ${C.tanggal(day.date)}, bukan hari ini.</p>` : ''}<div class="cut" id="cut" hidden></div>
       <p class="nx" id="nx"></p><button class="pri" id="go"></button>
       <div class="acts"><button id="l5" ${k.c ? '' : 'disabled'}>+5 menit</button><button id="lM" ${k.c ? '' : 'disabled'}>-5 menit</button><button id="lU" ${TK.undoS.length ? '' : 'disabled'}>Urungkan</button></div>`}
       ${usai ? `<div class="noteq"><label>Catatan ${esc(usai.t)}${molor > 5 ? ` (molor ${molor} menit, kenapa?)` : ''}<input id="lN" value="${esc(usai.note)}" placeholder="Masuk ke LPJ"></label></div>` : ''}</section>
       <section><div class="lhead"><h2>Jadwal</h2><button id="lW">Salin kabar WhatsApp</button><button id="lO">Lainnya</button></div><ul class="cards">${TK.kartuBaris(k.H, k.on)}</ul><p class="sum" id="fin"></p><div class="bar"><button id="addR">Tambah sesi</button></div></section></div>`;
-    TK.pasangKartu(el); $('#lU').onclick = TK.undo; if ($('#kL')) $('#kL').onclick = () => TK.go('lpj');
-    if ($('#lN')) $('#lN').onchange = e => { const v = e.target.value.trim(); TK.ubah((ev, d) => { d.rows.find(r => r.id === usai.id).note = v; }); };
+    TK.pasangKartu(el); $('#lU').onclick = TK.undo; if ($('#kN')) $('#kN').onclick = () => { TK.day = lanjutHari; TK.render(); }; if ($('#lB')) $('#lB').onclick = () => betulkan(k.c.r); if ($('#kL')) $('#kL').onclick = () => TK.go('lpj');
+    if ($('#lN')) $('#lN').oninput = e => TK.catat((ev, d) => { d.rows.find(r => r.id === usai.id).note = e.target.value; });
     $('#lW').onclick = () => TK.salin(kabar(), 'Kabar terkini tersalin. Tinggal tempel di grup.');
     $('#lO').onclick = e => TK.menu(e.currentTarget, [{ t: 'Buka layar untuk pembicara', f: () => open(location.pathname + '#layar', 'layar') }, { t: TK.db.bunyi ? 'Matikan bunyi pengingat' : 'Bunyikan saat sisa 5 menit dan habis', f: () => { TK.db.bunyi = !TK.db.bunyi; TK.simpan(); if (TK.db.bunyi) bip(1); TK.toast(TK.db.bunyi ? 'Bunyi pengingat nyala.' : 'Bunyi pengingat mati.'); } }, ...(k.on ? ['-', { t: 'Ulang dari awal, hapus jam yang tercatat', bad: true, f: () => TK.ubah((ev, d) => C.hapusCatatan(d), 'Jam yang tercatat dihapus.') }] : [])]);
     if (!k.habis) {
-      $('#go').onclick = () => { bip(0); TK.ubah((ev, d) => C.lanjut(d, Date.now())); layarNyala(); $('#go')?.focus({ preventScroll: true }); };
+      $('#go').onclick = () => { if (performance.now() - ketuk < 900) return; ketuk = performance.now(); bip(0); TK.ubah((ev, d) => C.lanjut(d, Date.now())); layarNyala(); $('#go')?.focus({ preventScroll: true }); };
       $('#l5').onclick = () => TK.ubah((ev, d) => { const r = d.rows.find(C.jalan); r.d = (r.d || 0) + 5; }); $('#lM').onclick = () => TK.ubah((ev, d) => { const r = d.rows.find(C.jalan); r.d = Math.max(1, (r.d || 0) - 5); });
     }
     TK.detik(true);
   };
+  function betulkan(r) {
+    const day = TK.hari(), s = C.lt(C.keMenit(day, r.a)), now = C.lt(TK.now());
+    TK.dialog(`<h2>${esc(r.t)} mulai jam berapa?</h2><p class="help">Jam selesai sesi sebelumnya ikut dibetulkan.</p><div class="row pil">${[1, 2, 3, 5, 10].map(n => `<button type="button" data-k="${n}">${n} menit lebih awal</button>`).join('')}</div><label>Mulai sebenarnya<input id="bA" type="time" value="${C.jam(s)}"></label><div class="end"><button type="button" data-no>Batal</button><button type="button" class="pri" data-ok id="bO">Simpan</button></div>`, d => {
+      for (const b of d.querySelectorAll('[data-k]')) b.onclick = () => { $('#bA').value = C.jam(s - b.dataset.k); };
+      $('#bO').onclick = () => { let m = C.bacaJam($('#bA').value); d.close(); if (m == null) return; if (m < s - 720) m += 1440; if (m > now) return TK.toast('Jam mulainya belum lewat.'); let err; TK.ubah((ev, x) => { err = C.koreksi(x, r.id, 'a', m); }, `${r.t} dibetulkan jadi mulai ${C.jam(m)}.`); if (err) TK.toast(err); };
+    });
+  }
   function kabar() {
     const k = keadaan(), L = [`*${TK.ev.name || 'Acara'}*, pukul ${C.jam(k.now)}`];
-    if (k.habis) L.push('Acara selesai.'); else { if (k.c) L.push(`Sekarang: ${k.c.r.t} (sampai ${C.jam(k.c.e)})`); if (k.on) L.push(kataTelat(k.telat)); const s = k.H.filter(o => C.tunggu(o.r)); if (s.length) L.push('', 'Berikutnya:', ...s.slice(0, 5).map(o => `${C.jam(o.s)} ${o.r.t}${o.r.c.pic ? ` (${o.r.c.pic})` : ''}`)); L.push('', `Perkiraan selesai ${C.jam(C.akhir(k.H))}`); }
+    if (k.habis) L.push('Acara selesai.'); else { if (k.c) L.push(`Sekarang: ${k.c.r.t} (sampai ${C.jam(k.c.e)})`); if (k.on) L.push(kataTelat(k.telat)); const s = k.H.filter(o => C.tunggu(o.r)); if (s.length) L.push('', 'Berikutnya:', ...s.map(o => `${C.jam(o.s)} ${o.r.t}${o.r.c.pic ? ` (${o.r.c.pic})` : ''}`)); const b = k.jujur.find(o => o.over > 0); if (b) L.push('', `Perlu dipendekkan ${b.over} menit supaya ${b.r.t} tetap ${C.jam(b.r.l)}.`); L.push('', `Perkiraan selesai ${C.jam(C.akhir(k.jujur))}`); }
     return L.join('\n');
   }
   let tanda = '';
   TK.detik = paksa => {
     if (TK.layar) return gambarLayar(); if (TK.view !== 'jalan' || !$('.live')) return; const k = keadaan();
     const t = k.H.map(o => C.jam(o.s) + o.over + '|' + o.gap).join(); if (!paksa && t !== tanda && document.activeElement?.id !== 'lN') { tanda = t; const u = $('.cards'); if (u) u.innerHTML = TK.kartuBaris(k.H, k.on); } tanda = t;
-    const rn = k.day.end0, ak = C.akhir(k.H); $('#fin').innerHTML = `<span>Perkiraan selesai <b class="num">${C.jam(ak)}</b></span>${k.on && Math.abs(ak - rn) >= 1 ? `<span>rencana <span class="num">${C.jam(rn)}</span></span>` : ''}`; if (k.habis) return;
-    const big = $('#big'); if (k.c) { big.textContent = (k.sisa < 0 ? '+' : '') + mmss(k.sisa); big.className = 'big' + (k.sisa < 0 ? ' over' : ''); $('#sub').textContent = k.sisa < 0 ? 'lewat dari waktunya' : `sisa, selesai ${C.jam(k.c.s + (k.c.r.d || 0))}`; const p = k.total ? Math.min(100, (1 - k.sisa / k.total) * 100) : 100; $('#mt').style.width = p + '%'; $('#mt').className = k.sisa < 0 ? 'over' : k.sisa <= 300 ? 'low' : ''; }
-    else if (k.on) { big.textContent = mmss(Math.max(0, k.sisa)); $('#sub').textContent = `menuju ${C.jam(k.cur.s)}`; } else { big.textContent = C.jam(k.cur.s); $('#sub').textContent = 'rencana mulai'; }
-    const st = $('#st'); st.textContent = k.on ? kataTelat(k.telat) : `Sekarang pukul ${C.jam(k.now)}`; st.className = 'state' + (k.on ? k.telat > 0 ? ' late' : k.telat < 0 ? ' early' : '' : ' early');
-    const p = k.on && C.perluPotong(k.H), cut = $('#cut'); cut.hidden = !p; if (p) { const m = `${p.over}|${p.dari?.id}`; if (cut.dataset.m !== m) { cut.dataset.m = m; cut.innerHTML = `<span>Lebih ${p.over} menit sebelum ${esc(p.kunci.t)} ${C.jam(p.kunci.l)}.</span>` + (p.dari ? `<button>Potong ${esc(p.dari.t)} ${p.over} menit</button>` : ''); if (p.dari) $('button', cut).onclick = () => TK.ubah((ev, d) => { d.rows.find(r => r.id === p.dari.id).d -= p.over; }, `${p.dari.t} dipotong ${p.over} menit.`); } }
+    const rn = k.day.end0, ak = C.akhir(k.jujur); $('#fin').innerHTML = `<span>Perkiraan selesai <b class="num">${C.jam(ak)}</b></span>${k.on && C.lt(ak) !== rn ? `<span>rencana <span class="num">${C.jam(rn)}</span></span>` : ''}`; if (k.habis) return;
+    const big = $('#big'); if (k.c) { big.textContent = (k.sisa < 0 ? '+' : '') + mmss(k.sisa); big.className = 'big' + (k.sisa < 0 ? ' over' : '') + (Math.abs(k.sisa) >= 3600 ? ' jamnya' : ''); $('#sub').textContent = k.sisa < 0 ? 'lewat dari waktunya' : `sisa, selesai ${C.jam(k.c.s + (k.c.r.d || 0))}`; const p = k.total ? Math.min(100, (1 - k.sisa / k.total) * 100) : 100; $('#mt').style.width = p + '%'; $('#mt').className = k.sisa < 0 ? 'over' : k.sisa <= 300 ? 'low' : ''; }
+    else if (k.on) { big.textContent = mmss(Math.max(0, k.sisa)); big.className = 'big' + (k.sisa >= 3600 ? ' jamnya' : ''); $('#sub').textContent = `menuju ${C.jam(k.cur.s)}`; } else { big.textContent = C.jam(k.cur.s); $('#sub').textContent = 'rencana mulai'; }
+    const st = $('#st'); st.innerHTML = k.on ? `<span>${kataTelat(k.telat)}</span><span>Acara selesai <b class="num">${C.jam(ak)}</b></span>` : `Sekarang pukul ${C.jam(k.now)}`; st.className = 'state' + (k.on ? k.telat > 0 ? ' late' : k.telat < 0 ? ' early' : '' : ' early');
+    const p = k.on && C.perluPotong(k.H), cut = $('#cut'); cut.hidden = !p; if (p) { const m = `${p.over}|${p.potong.map(x => x.r.id + x.n)}`; if (cut.dataset.m !== m) { cut.dataset.m = m; cut.innerHTML = `<span>Kelebihan ${p.over} menit sebelum ${esc(p.kunci.t)} ${C.jam(p.kunci.l)}.</span>` + TK.tombolPotong(p); const b = $('button', cut); if (b) b.onclick = () => TK.potong(C.perluPotong(TK.hitung(TK.hari()))); } }
     $('#nx').innerHTML = k.n ? `Berikutnya <span class="num">${C.jam(k.n.s)}</span><br><b>${esc(k.n.r.t)}</b>${k.n.r.c.pic ? '<br>' + esc(k.n.r.c.pic) : ''}` : 'Ini sesi terakhir.';
     $('#go').textContent = !k.on ? 'Mulai acara' : !k.c ? `Mulai ${k.cur.r.t}` : k.n ? (k.n.gap > 1 && k.n.r.l != null ? 'Sesi ini selesai' : 'Lanjut ke sesi berikutnya') : 'Selesaikan acara';
     if (TK.db.bunyi && k.c) { const s = k.c.r.id + (k.sisa <= 0 ? 'h' : k.sisa <= 300 && k.total > 300 ? '5' : ''); if (/[h5]$/.test(s.slice(k.c.r.id.length)) && s !== sudah) { sudah = s; bip(k.sisa <= 0 ? 3 : 1); } }

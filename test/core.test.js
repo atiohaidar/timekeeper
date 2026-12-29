@@ -15,7 +15,7 @@ test('jam berantai, sesi terkunci diam', () => {
 test('mulai telat 20 menit', () => {
   const d = hari(); C.lanjut(d, ms('08:20')); let h = C.hitung(d, 500);
   A.equal(C.telat(d, h), 20); A.deepEqual(h.map(o => C.jam(o.s)), ['08:20', '08:50', '09:05', '11:05', '11:45', '12:45']);
-  const p = C.perluPotong(h); A.equal(p.over, 5); A.equal(p.dari.t, 'Materi');
+  const p = C.perluPotong(h); A.equal(p.over, 5); A.deepEqual(p.potong.map(x => [x.r.t, x.n]), [['Materi', 5]]);
   C.lanjut(d, ms('08:50')); A.equal(d.rows[0].z, ms('08:50')); A.equal(d.rows[1].a, ms('08:50')); A.equal(d.rows[0].b, 480);
 });
 test('sesi sebelum jam terkunci selesai awal: tidak langsung memulai yang terkunci', () => {
@@ -26,11 +26,11 @@ test('molor melewati jam terkunci', () => {
   const d = hari(); C.lanjut(d, ms('08:00')); const h = C.hitung(d, 720); A.equal(C.jam(h[0].e), '12:00'); A.ok(h[4].s >= 720);
 });
 test('sesi dilewati tidak makan waktu', () => { const d = hari(); C.lanjut(d, ms('08:00')); d.rows[2].skip = true; A.equal(C.jam(C.hitung(d, 480)[3].s), '08:45'); });
-test('pindah urutan saat jalan', () => { const d = hari(); C.lanjut(d, ms('08:00')); const i = d.rows.map(r => r.id); [i[1], i[2]] = [i[2], i[1]]; C.pindah(d, i); A.deepEqual(jams(d, 480).slice(0, 3), ['08:00', '08:30', '10:30']); A.equal(d.rows[1].b, 510); });
+test('pindah urutan saat jalan', () => { const d = hari(); C.lanjut(d, ms('08:00')); const i = d.rows.map(r => r.id); [i[1], i[2]] = [i[2], i[1]]; C.pindah(d, i); A.deepEqual(jams(d, 480).slice(0, 3), ['08:00', '08:30', '10:30']); A.equal(d.rows[1].b, 525); A.equal(d.rows[1].q, 510); });
 
 test('baca tabel Excel dengan judul, header, kolom tambahan, dan jeda', () => {
   const r = C.bacaRundown(C.pecah('RUNDOWN SEMINAR\t\t\t\t\nSabtu, 10 Oktober 2026\t\t\t\t\nNo\tWaktu\tKegiatan\tPIC\tPerlengkapan\n1\t08.00 - 08.30\tRegistrasi\tBudi\tMeja\n2\t08.30 - 09.00\tPembukaan\tMC\t\n3\t10.00 - 11.00\tMateri\tSiti\tProyektor'));
-  A.equal(r.judul, 'RUNDOWN SEMINAR'); A.equal(r.days[0].date, '2026-10-10'); A.deepEqual(r.cols.map(c => c.name), ['PIC', 'Perlengkapan']);
+  A.equal(r.judul, 'SEMINAR'); A.equal(r.days[0].date, '2026-10-10'); A.deepEqual(r.cols.map(c => c.name), ['PIC', 'Perlengkapan']);
   A.deepEqual(jams(r.days[0]), ['08:00', '08:30', '10:00']); A.deepEqual(r.days[0].rows.map(x => x.l), [null, null, 600]); A.equal(r.days[0].rows[2].c.pic, 'Siti');
 });
 test('kolom Mulai, Selesai, Durasi terpisah', () => {
@@ -54,3 +54,20 @@ test('LPJ', () => {
   const ev = C.acaraBaru({ name: 'Seminar', days: [hari()] }), d = ev.days[0]; for (const t of ['08:20', '08:50', '09:05', '11:20', '11:45', '12:45', '13:05']) C.lanjut(d, ms(t));
   const k = C.rekap(d); A.equal(k.nyata.length, 6); A.equal(k.selisih, 5); A.equal(k.molor[0].r.t, 'Materi'); A.match(C.ringkasan(ev), /08:20-13:05, selesai 5 menit lebih lambat/);
 });
+test('detik tidak membuat selisih berbeda dari jam yang tampil', () => { const d = hari(); C.lanjut(d, ms('08:01') + 37000); A.equal(C.telat(d, C.hitung(d, 481.7)), 1); });
+test('isi jam nyata dari catatan kertas', () => {
+  const d = hari(), id = d.rows.map(r => r.id), N = () => C.rekap(d).rows.map(o => o.as == null ? null : C.jam(o.as) + '-' + (o.ae == null ? '' : C.jam(o.ae)));
+  C.koreksi(d, id[0], 'a', 492); C.koreksi(d, id[2], 'z', 670); C.koreksi(d, id[4], 'a', 710); C.koreksi(d, id[4], 'z', 770); C.isiKosong(d);
+  A.deepEqual(N(), ['08:12-08:42', '08:42-08:57', '08:57-11:10', '11:10-11:50', '11:50-12:50', '12:50-13:05']);
+  C.koreksi(d, id[4], 'z', 760); A.equal(N()[5], '12:40-12:55'); d.rows[1].skip = true; C.rantai(d); A.equal(N()[2], '08:42-11:10');
+});
+test('koreksi batas dua sesi yang menempel', () => { const d = hari(); C.lanjut(d, ms('08:00')); C.lanjut(d, ms('08:36')); C.koreksi(d, d.rows[0].id, 'z', 510); A.equal(d.rows[1].a, ms('08:30')); A.ok(C.jalan(d.rows[1])); A.match(C.koreksi(d, d.rows[0].id, 'z', 470), /lebih awal/); });
+test('sesi tambahan dibanding durasinya sendiri; acara belum tuntas tidak disimpulkan', () => {
+  const ev = C.acaraBaru({ days: [hari()] }), d = ev.days[0]; C.lanjut(d, ms('08:00')); d.rows.splice(1, 0, C.barisBaru({ t: 'Selingan', d: 15 })); C.lanjut(d, ms('08:30')); C.lanjut(d, ms('08:44'));
+  const o = C.rekap(d).rows[1]; A.equal(o.ps, null); A.equal(o.dDur, -1); A.match(C.ringkasan(ev), /Baru 2 dari 7/); A.doesNotMatch(C.ringkasan(ev), /lebih cepat/);
+});
+test('tunda lalu pasang lagi menyimpan rencana asli', () => { const d = hari(); C.lanjut(d, ms('08:00')); const r = d.rows[1]; r.skip = true; C.lanjut(d, ms('08:30')); A.equal(d.rows[2].a, ms('08:30')); C.pasangLagi(d, r.id); A.equal(d.rows[2].t, 'Pembukaan'); A.equal(r.b, 510); });
+test('potongan besar dibagi ke beberapa sesi', () => { const d = C.segarkan(C.hariBaru({ rows: [['A', 60], ['B', 20], ['C', 50], ['D', 20], ['I', 60, 600]].map(([t, x, l]) => C.barisBaru({ t, d: x, l: l ?? null })) })); C.lanjut(d, ms('08:00')); const p = C.perluPotong(C.hitung(d, 480)); A.equal(p.over, 30); A.equal(p.potong.reduce((t, x) => t + x.n, 0), 30); A.ok(p.potong.every(x => x.r.d - x.n >= 5)); });
+test('teks WhatsApp dengan judul, tanggal, tempat', () => { const r = C.bacaRundown(C.pecah('*RUNDOWN BUKBER ALUMNI*\nSabtu, 10 Oktober 2026\nRumah Pak RT\n\n16.30 - 17.00 : Kumpul (Dina)\n17.00 - selesai : Foto (Dina)')); A.equal(r.judul, 'Bukber Alumni'); A.equal(r.tempat, 'Rumah Pak RT'); A.equal(r.days[0].date, '2026-10-10'); });
+test('tempat setelah tanggal', () => A.equal(C.bacaRundown(C.pecah('Sabtu, 10 Oktober 2026 - Aula Gedung B\t\nWaktu\tKegiatan\n08.00-09.00\tA')).tempat, 'Aula Gedung B'));
+test('dipakai lagi: durasi kembali ke rencana', () => { const d = hari(); C.lanjut(d, ms('08:00')); d.rows[2].d = 60; C.polos(d); A.equal(d.rows[2].d, 120); A.equal(d.mid, null); });
