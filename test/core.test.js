@@ -117,3 +117,15 @@ test('ringkasan dua hari yang kalimatnya kembar diperbarui di hari yang benar', 
   const L = 'Hari 1: selesai tepat waktu.\nHari 2: selesai tepat waktu.', x = C.perbaruiTeks(L + ' Peserta antusias.', L, 'Hari 1: selesai tepat waktu.\nHari 2: selesai 30 menit lebih lambat.');
   A.equal(x.teks, 'Hari 1: selesai tepat waktu.\nHari 2: selesai 30 menit lebih lambat. Peserta antusias.');
 });
+test('pemisah hari dengan emoji atau kata lain, dan judul kolom "Jenis Kegiatan"', () => {
+  for (const [a, b] of [['📅 Sabtu, 10 Oktober 2026', '📅 Minggu, 11 Oktober 2026'], ['Rundown Hari 1', 'Rundown Hari 2'], ['=== Hari 1 ===', '=== Hari 2 ==='], ['[Hari 1]', '[Hari 2]']]) A.equal(baca(`${a}\n08.00-09.00 A (Budi)\n09.00-10.00 B\n${b}\n08.00-09.00 C\n09.00-10.00 D`).days.length, 2, a);
+  const x = baca('No\tWaktu\tJenis Kegiatan\tPIC\n1\t08.00-09.00\tA\tBudi\n2\t09.00-10.00\tB\tAni'); A.deepEqual(inti(x), DUA); A.equal(x.cols[0].name, 'PIC');
+  A.deepEqual(inti(baca('No\tJenis Kegiatan\tDurasi\tPIC\n1\tA\t60\tBudi\n2\tB\t60\tAni')), DUA);
+});
+test('ringkasan dengan paragraf pembuka sendiri tetap diperbarui', () => {
+  const x = C.perbaruiTeks('Puji syukur.\n\nAcara selesai. Baru 1 dari 3 sesi.', 'Acara selesai. Baru 1 dari 3 sesi.', 'Acara selesai. Lamanya semua sesi sesuai rencana.'); A.equal(x.teks, 'Puji syukur.\n\nAcara selesai. Lamanya semua sesi sesuai rencana.'); A.equal(x.basi, false);
+});
+test('koreksi jam sebelum tengah malam untuk rencana lewat tengah malam', () => { const d = hr(10, [{ t: 'A', d: 30 }, { t: 'B', d: 30 }]); C.mulai(d, d.rows[0].id, wk(10, 23, 50)); A.equal(C.koreksi(d, d.rows[0].id, 'a', 1435), undefined); A.equal(d.rows[0].a, wk(10, 23, 55)); });
+test('menunda sesi berikutnya tidak mengubah status telat', () => {
+  const d = hr(480, [{ t: 'A', d: 30 }, { t: 'B', d: 45 }, { t: 'C', d: 30 }]); C.mulai(d, d.rows[0].id, wk(10, 8, 8)); const t = wk(10, 8, 10); A.equal(tl(d, t), 8); d.rows[1].skip = true; A.equal(tl(d, t), 8);
+});

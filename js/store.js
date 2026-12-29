@@ -30,6 +30,7 @@
   }
   /** Semua perubahan lewat sini supaya bisa diurungkan. */
   const simpanUndo = () => { try { sessionStorage.setItem('tk.undo', JSON.stringify({ id: TK.ev.id, u: TK.undoS.slice(-15) })); } catch (e) { /* penuh */ } };
+  TK.lupaUndo = () => { TK.undoS = []; TK.redoS = []; simpanUndo(); };
   TK.muatUndo = () => { try { const x = JSON.parse(sessionStorage.getItem('tk.undo')); if (x?.id === TK.ev.id) TK.undoS = x.u; } catch (e) { /* kosong */ } };
   /** Ketikan catatan dan isian laporan: langsung tersimpan tanpa menggambar ulang halaman. */
   TK.catat = fn => { fn(TK.ev, TK.hari()); TK.simpan(); };
@@ -38,20 +39,20 @@
   TK.nanti = () => { clearTimeout(jadwal); jadwal = setTimeout(() => tekan || $('.ed') ? TK.nanti() : TK.render(), 160); };
   addEventListener('change', () => { TK.tunda = true; }, true); addEventListener('change', () => { TK.tunda = false; });
   TK.ubah = (fn, label, rep, nama) => {
-    const before = JSON.stringify(TK.ev); fn(TK.ev, TK.hari()); TK.ev.days.forEach(C.segarkan);
+    const before = JSON.stringify(TK.ev), tempat = TK.ev.place; fn(TK.ev, TK.hari()); TK.ev.days.forEach(C.segarkan);
     if (JSON.stringify(TK.ev) === before) return false;
-    TK.undoS.push({ s: before, day: TK.day, rep, n: nama || label }); if (TK.undoS.length > 200) TK.undoS.shift(); TK.redoS = []; simpanUndo();
+    TK.undoS.push({ s: before, day: TK.day, rep, n: nama || label, tp: TK.ev.place !== tempat }); if (TK.undoS.length > 200) TK.undoS.shift(); TK.redoS = []; simpanUndo();
     TK.simpan(); TK.toast(''); if (TK.tunda) TK.nanti(); else TK.render(); if (label) TK.toast(label, 'Urungkan', TK.undo); else ingatkanGeser(JSON.parse(before)); return true;
   };
   const balik = (dari, ke) => {
-    const x = dari.pop(); if (!x) return; ke.push({ s: JSON.stringify(TK.ev), day: TK.day, rep: x.rep, n: x.n });
+    const x = dari.pop(); if (!x) return; ke.push({ s: JSON.stringify(TK.ev), day: TK.day, rep: x.rep, n: x.n, tp: x.tp });
     const e = JSON.parse(x.s), N = Object.fromEntries(TK.ev.days.flatMap(d => d.rows.map(r => [r.id, r]))), ring = e.rep; // catatan dan isian laporan tidak ikut diurungkan
     e.rep = { ...TK.ev.rep }; if (x.rep) for (const k of ['ringkasan', 'ringkasan0', 'ringkasanB']) if (ring[k] == null) delete e.rep[k]; else e.rep[k] = ring[k];
-    if (TK.tempatLPJ != null) e.place = TK.tempatLPJ; for (const d of e.days) for (const r of d.rows) if (N[r.id]) { r.note = N[r.id].note; if (N[r.id].kd == null) delete r.kd; else r.kd = N[r.id].kd; }
+    if (!x.tp) e.place = TK.ev.place; for (const d of e.days) for (const r of d.rows) if (N[r.id]) { r.note = N[r.id].note; if (N[r.id].kd == null) delete r.kd; else r.kd = N[r.id].kd; }
     const i = TK.db.events.findIndex(y => y.id === TK.ev.id); TK.db.events[i] = TK.ev = e; TK.day = Math.min(x.day, e.days.length - 1); TK.simpan(); simpanUndo(); TK.toast(''); TK.render(); const n = (x.n || '').replace(/\.? ?(Jam menyesuaikan|Pilih tempat).*$/, '').replace(/\.$/, ''); if (dari === TK.undoS) { if (n || TK.view === 'jalan') TK.toast(n ? `Dibatalkan: ${n}` : 'Dibatalkan.', 'Ulangi', TK.redo); }
   };
   TK.undo = () => balik(TK.undoS, TK.redoS); TK.redo = () => balik(TK.redoS, TK.undoS);
-  TK.pilihAcara = id => { TK.tempatLPJ = null; TK.db.cur = id; TK.ev = TK.db.events.find(e => e.id === id); TK.day = 0; TK.undoS = []; TK.redoS = []; TK.simpan(); TK.go('susun'); };
+  TK.pilihAcara = id => { TK.db.cur = id; TK.ev = TK.db.events.find(e => e.id === id); TK.day = 0; TK.undoS = []; TK.redoS = []; TK.simpan(); TK.go('susun'); };
   TK.tambahAcara = ev => { ev.days.forEach(C.segarkan); TK.db.events = TK.db.events.filter(e => e.name || e.days.some(d => d.rows.length)); TK.db.events.unshift(ev); TK.pilihAcara(ev.id); };
   TK.contoh = contoh;
 
@@ -70,7 +71,7 @@
     m.onkeydown = e => { const B = [...m.querySelectorAll('button')], i = B.indexOf(document.activeElement); if (e.key === 'Escape') tutup(true); else if (e.key === 'ArrowDown') B[(i + 1) % B.length].focus(); else if (e.key === 'ArrowUp') B[(i - 1 + B.length) % B.length].focus(); else return; e.preventDefault(); e.stopPropagation(); };
     $('button', m)?.focus();
   };
-  TK.dialog = (html, siap) => { const d = $('#dlg'); d.innerHTML = `<form method="dialog">${html}</form>`; d.showModal(); siap?.(d); const f = $('form', d); f.onsubmit = e => { e.preventDefault(); $('[data-ok]', f)?.click(); }; for (const b of d.querySelectorAll('[data-no]')) b.onclick = () => d.close(); return d; };
+  TK.dialog = (html, siap) => { const d = $('#dlg'); d.innerHTML = `<form method="dialog">${html}</form>`; d.showModal(); d.onclose = () => { d.oninput = null; if (TK.usang) { TK.usang = false; TK.render(); } }; siap?.(d); const f = $('form', d); f.onsubmit = e => { e.preventDefault(); $('[data-ok]', f)?.click(); }; for (const b of d.querySelectorAll('[data-no]')) b.onclick = () => d.close(); return d; };
   TK.salin = async (teks, pesan) => {
     try { await navigator.clipboard.writeText(teks); TK.toast(pesan || 'Tersalin.'); }
     catch (e) { TK.dialog(`<h2>Salin teks ini</h2><textarea rows="12" id="sx">${esc(teks)}</textarea><div class="end"><button type="button" data-no>Tutup</button></div>`, () => $('#sx').select()); }
