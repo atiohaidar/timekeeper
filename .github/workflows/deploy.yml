@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build_and_deploy:
+  deploy:
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -16,22 +16,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: 'npm'
+      - name: Test
+        run: node --test test/*.test.js
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build with Nuxt
-        run: npm run generate
-        # env:
-        #   NUXT_APP_BASE_URL: /${{ github.event.repository.name }}/
+      - name: Siapkan berkas situs
+        run: |
+          mkdir site
+          cp -r index.html sw.js css js vendor site/
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: .output/public
+          publish_dir: site

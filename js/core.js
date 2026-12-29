@@ -211,7 +211,7 @@
       }
       if (kolomDariJudul(r) && r[k.t] === H[k.t]) continue; // header yang diulang
       const t = (r[k.t] || '').replace(/\s*\n\s*/g, ' '); if (!t) continue;
-      if (/^(total|jumlah)\b/i.test(t) && r[k.s ?? k.w] === undefined) continue;
+      if (/^(sub\s?|grand\s?)?(total|jumlah)( (durasi|waktu))?\s*:?$/i.test(t)) continue;
       if (!day) buka(atas.find(a => TGL.test(a)) || '');
       let s = null, e = null, d = k.dur != null ? bacaDurasi(r[k.dur]) : null;
       if (k.w != null) { const x = bacaRentang(r[k.w]); if (x) [s, e] = x; else if (/[:.]/.test(r[k.w] || '')) s = bacaJam(r[k.w]); }

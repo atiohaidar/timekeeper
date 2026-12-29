@@ -1,51 +1,32 @@
-# Timekeeper ⏱️
+# Timekeeper
 
-Dashboard manajemen rundown acara yang modern, bersih, dan ultra-minimalis, dibangun dengan **Vanilla Web Architecture (HTML5, Modern CSS, Modular Vanilla JavaScript)** tanpa dependensi eksternal ataupun build step.
+Susun rundown seperti di Excel, jalankan acaranya, lalu unduh LPJ-nya.
 
----
+## Tiga tahap
 
-## 🌟 Fitur Utama
+1. **Susun.** Tempel tabel dari Excel, Google Sheets, atau WhatsApp, buka berkas `.xlsx`, atau ketik langsung. Grid-nya memakai pintasan Excel. Jam mulai dan selesai dihitung sendiri, dan sesi yang jamnya dikunci (misalnya Ishoma) tidak ikut bergeser.
+2. **Jalankan.** Satu tombol untuk pindah sesi, dengan sisa waktu, keterlambatan, sesi berikutnya, dan usulan pemotongan bila akan menabrak jam terkunci. Ada layar terpisah untuk pembicara.
+3. **LPJ.** Rencana, jam nyata, selisih, dan ringkasan terisi dari catatan tadi. Bisa diedit, lalu diunduh sebagai Word, Excel, atau PDF.
 
-- 📋 **Tabel Rundown 4 Kolom Zen**: Tampilan bersih (*Waktu*, *Kegiatan*, *PIC*, *Status*) yang bebas distraksi.
-- ⏱️ **Kalkulasi Waktu Cascading (Dynamic Shift)**: Jika suatu agenda molor atau durasinya disesuaikan (`+5 Menit`), seluruh jadwal agenda berikutnya otomatis bergeser maju secara real-time.
-- 🔴 **Live Stopwatch & Countdown**: Timer presisi dengan penanda lembur (*overtime*) visual merah jika durasi melebihi rencana.
-- 📥 **Import & Export Spreadsheet (Excel / Google Sheets)**:
-  - Copy-paste baris tabel langsung dari Excel/Sheets.
-  - Simpan dan unduh rundown ke format `.csv` (Excel-ready).
-- 📂 **Slide-Over Detail Drawer**:
-  - Catatan pelaksanaan sesi dengan auto-save.
-  - Komparasi jadwal rencana vs estimasi aktual.
-  - Form edit & hapus agenda.
-- 🔄 **Undo & Redo Ring**: Riwayat 50 perubahan dengan shortcut `Ctrl+Z` dan `Ctrl+Y`.
-- 💾 **LocalStorage Sync**: Data tersimpan otomatis di browser lokal.
+Data tersimpan di browser perangkat yang dipakai dan tidak dikirim ke mana pun. Unduh Excel untuk cadangan atau pindah perangkat.
 
----
+## Menjalankan
 
-## 🚀 Cara Menjalankan
+Buka `index.html` di browser. Tidak ada langkah build.
 
-Tidak perlu install Node.js, `npm install`, ataupun build server. Cukup:
+Tes logika: `node --test test/*.test.js`
 
-1. Buka file `index.html` langsung di browser pilihan kamu (Chrome, Edge, Firefox, Safari, dll).
-2. Selesai!
+## Susunan kode
 
----
+| Berkas | Isi |
+|---|---|
+| `js/core.js` | Hitungan jadwal, pembaca tabel, isi LPJ (tanpa DOM, dites) |
+| `js/store.js` | Simpanan, undo/redo, dialog, menu |
+| `js/files.js` | Baca `.xlsx`/CSV, tulis `.xlsx` dan `.docx`, cetak |
+| `js/grid.js` | Tahap Susun |
+| `js/live.js` | Tahap Jalankan dan layar pembicara |
+| `js/report.js` | Tahap LPJ |
+| `js/app.js` | Kerangka halaman |
+| `vendor/` | ExcelJS 4.4.0, docx 9.22.0, dan huruf, disimpan lokal supaya jalan tanpa internet |
 
-## 📁 Struktur Kode Modular
-
-```bash
-timekeeper/
-├── index.html                   # Semantic HTML5 table viewport & modals
-├── css/
-│   └── style.css                # Minimalist CSS design system & typography
-└── js/
-    ├── modules/
-    │   ├── utils.js             # Formatter waktu (HH:MM, HH:MM:SS), tanggal ID & helper
-    │   ├── state.js             # Central store, storage sync, undo/redo
-    │   ├── time-engine.js       # Dynamic cascading shift engine
-    │   ├── agenda-service.js    # State machine (Start, Stop, Resume, Adjust, CRUD)
-    │   ├── spreadsheet.js       # TSV/CSV Excel parser & CSV exporter
-    │   ├── ui-modal.js          # Modal dialogs & toast popups
-    │   ├── ui-timeline.js       # 4-Column Table View renderer
-    │   └── ui-detail.js         # Minimalist Bottom HUD & Detail drawer
-    └── app.js                   # Master bootstrap & clock interval
-```
+Keputusan proyek dicatat di `docs/decision-log.md`.
