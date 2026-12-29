@@ -11,7 +11,7 @@
 
   // ---------- membaca jam & durasi yang diketik orang ----------
   function bacaJam(v) {
-    let s = String(v ?? '').trim().toLowerCase().replace(/(\d)\s*([:.])\s*(\d)/g, '$1$2$3').replace(/\b(wib|wita|wit|pukul|jam|pkl\.?)\b/g, '').trim();
+    let s = String(v ?? '').trim().toLowerCase().replace(/^\d{4}-\d\d-\d\d\s+(?=\d)/, '').replace(/(\d)\s*([:.])\s*(\d)/g, '$1$2$3').replace(/\b(wib|wita|wit|pukul|jam|pkl\.?)\b/g, '').trim();
     const pm = /p\.?m\.?$/.test(s), am = /a\.?m\.?$/.test(s);
     s = s.replace(/[ap]\.?m\.?$/, '').trim();
     let h, m, x;
@@ -76,7 +76,7 @@
       else {
         if (pertama) { c = Math.max(c, now); floor = now; } pertama = false;
         s = c;
-        if (r.l != null) { over = Math.max(0, lt(c) - r.l); gap = Math.max(0, r.l - lt(c)); s = longgar ? Math.max(r.l, c) : on ? Math.max(r.l, floor) : r.l; if (!out.some(o => !o.r.skip)) over = gap = 0; }
+        if (r.l != null) { over = Math.max(0, lt(c) - r.l); gap = Math.max(0, r.l - lt(c)); s = longgar ? Math.max(r.l, c) : on ? Math.max(r.l, floor) : r.l; if (on && over && floor >= r.l) { over = 0; s = c; } if (!out.some(o => !o.r.skip)) over = gap = 0; }
         e = s + d;
       }
       out.push({ r, s, e, over, gap }); c = e;
@@ -116,7 +116,10 @@
   }
 
   // ---------- menjalankan acara ----------
-  const tandaiUrutan = day => day.rows.forEach((r, i) => { r.i0 = i; });
+  /** Dipanggil tepat sebelum acara mulai: simpan rundown apa adanya sebagai rencana awal. */
+  const tandaiUrutan = day => { day.awal = JSON.parse(JSON.stringify({ start: day.start, rows: day.rows })); day.rows.forEach((r, i) => { r.i0 = i; }); };
+  /** Hari dengan jam rencananya. Hari yang belum mulai dipakai apa adanya. */
+  const rencanaHari = day => !mulaiHari(day) ? day : day.awal ? segarkan(hariBaru({ id: day.id, date: day.date, ...JSON.parse(JSON.stringify(day.awal)) })) : polos(JSON.parse(JSON.stringify(day)));
   function mulai(day, id, ms) {
     segarkan(day); if (!mulaiHari(day)) {
       day.mid = tengahMalam(ms); tandaiUrutan(day); // acara tengah malam: pilih tanggal yang paling dekat dengan jam rencana
@@ -136,11 +139,11 @@
     const m = new Map(day.rows.map(r => [r.id, r])); day.rows = ids.map(i => m.get(i));
     if (mulaiHari(day)) { const w = day.rows.filter(r => tunggu(r) && r.q != null); if (w.length) acuan(w, Math.min(...w.map(r => r.q))); } else segarkan(day);
   }
-  function hapusCatatan(day) { day.mid = null; day.isi = false; for (const r of day.rows) { r.a = r.z = null; r.skip = r.oa = r.oz = false; } segarkan(day); }
+  function hapusCatatan(day) { day.mid = null; day.isi = false; delete day.awal; for (const r of day.rows) { r.tunda = r.pindah = false; r.a = r.z = null; r.skip = r.oa = r.oz = false; } segarkan(day); }
   /** Kembalikan ke rencana sebelum hari-H, untuk dipakai lagi. */
   function polos(day) { if (mulaiHari(day)) day.rows = day.rows.filter(r => r.b != null).sort((a, b) => (a.i0 ?? a.b) - (b.i0 ?? b.b)).map(r => ({ ...r, d: r.d == null ? null : r.d0 })); hapusCatatan(day); for (const r of day.rows) r.note = ''; return day; }
   /** Sesi yang ditunda dipasang lagi tepat setelah sesi yang sedang berjalan. */
-  function pasangLagi(day, id) { const r = day.rows.find(x => x.id === id); r.skip = r.tunda = false; day.rows = day.rows.filter(x => x !== r); let i = day.rows.findIndex(jalan); if (i < 0) i = day.rows.findLastIndex(selesai); day.rows.splice(i + 1, 0, r); r.q = null; }
+  function pasangLagi(day, id) { const r = day.rows.find(x => x.id === id); r.skip = r.tunda = false; r.pindah = true; day.rows = day.rows.filter(x => x !== r); let i = day.rows.findIndex(jalan); if (i < 0) i = day.rows.findLastIndex(selesai); day.rows.splice(i + 1, 0, r); r.q = null; }
 
   // ---------- jam nyata yang diisi atau dikoreksi tangan ----------
   function dasar(day) { if (day.mid != null) return; segarkan(day); tandaiUrutan(day); const x = /^(\d+)-(\d+)-(\d+)$/.exec(day.date || ''); day.mid = x ? new Date(+x[1], x[2] - 1, +x[3]).getTime() : tengahMalam(Date.now()); day.isi = true; }
@@ -172,11 +175,11 @@
     s: /\b(mulai|start|awal|dari)\b/i, e: /\b(selesai|akhir|end|sampai|finish)\b/i,
     dur: /(durasi|lama\b|alokasi|duration|\bmenit\b|\bmin\b)/i,
     w: /(waktu|jam\b|pukul|time)/i,
-    t: [/kegiatan|activity/i, /agenda|susunan/i, /\bacara\b/i, /\bsesi\b|uraian|mata acara/i, /\bnama\b|judul|item/i],
+    t: [/kegiatan|activity/i, /agenda|susunan/i, /\bacara\b/i, /\bsesi\b|uraian|mata acara/i, /^(materi|topik|rincian)$/i, /\bnama\b|judul|item/i],
     orang: /(\bpic\b|penanggung|petugas|pelaksana|pengisi|\bp\.?\s?j\b|\boleh\b|pemateri|narasumber|pembicara|divisi|\bmc\b)/i, utama: /(\bpic\b|penanggung|\bp\.?\s?j\b|petugas)/i
   };
   /** Baris pemisah hari: "Hari 2", "DAY II", "Minggu, 11 Oktober 2026", atau tanggal saja. "Sholat Jumat" bukan. */
-  const barisHari = s => { s = s.replace(/^[^\p{L}\d]+/u, '').replace(/^(rundown|jadwal|susunan|agenda)(\s+(acara|kegiatan))?\s*[:\-–—]?\s*(?=(hari|day|senin|selasa|rabu|kamis|jum|sabtu|minggu|ahad)\b)/i, '').trim(); return s.length < 90 && (/^(hari|day)\s*(ke)?[-\s:]*(\d+|[ivx]+|pertama|kedua|ketiga|keempat|kelima|satu|dua|tiga|empat|lima)\b/i.test(s) || /^((hari|tanggal|hari\s*\/\s*tanggal)\s*[:,]?\s*)?(senin|selasa|rabu|kamis|jum'?at|sabtu|minggu|ahad)\b\s*([,/:(-].*|\d.*)?$/i.test(s) || (/^((hari|tanggal|tgl|hari\s*\/\s*tanggal)\s*[:,]?\s*)?\d{1,2}[\s/-]/i.test(s) && !!bacaTanggal(s))); };
+  const barisHari = s => { s = s.replace(/^[^\p{L}\d]+/u, ''); if (/^(rundown|jadwal|susunan|agenda)\b.*\b(hari|day)\s*(ke)?[-\s]*\w+\s+(?!senin|selasa|rabu|kamis|jum|sabtu|minggu|ahad|\d)\p{L}/iu.test(s)) return false; s = s.replace(/^(rundown|jadwal|susunan|agenda)(\s+(acara|kegiatan))?\s*[:\-–—]?\s*(?=(hari|day|senin|selasa|rabu|kamis|jum|sabtu|minggu|ahad)\b)/i, '').trim(); return s.length < 90 && (/^(hari|day)\s*(ke)?[-\s:]*(\d+|[ivx]+|pertama|kedua|ketiga|keempat|kelima|satu|dua|tiga|empat|lima)\b/i.test(s) || /^((hari|tanggal|hari\s*\/\s*tanggal)\s*[:,]?\s*)?(senin|selasa|rabu|kamis|jum'?at|sabtu|minggu|ahad)\b\s*([,/:(-].*|\d.*)?$/i.test(s) || (/^((hari|tanggal|tgl|hari\s*\/\s*tanggal)\s*[:,]?\s*)?\d{1,2}[\s/-]/i.test(s) && !!bacaTanggal(s))); };
   const isi = row => row.filter(c => c !== '').length;
 
   function kolomDariJudul(row) {
@@ -185,7 +188,7 @@
     ambil('no', c => K.no.test(c)); ambil('dur', c => K.dur.test(c));
     ambil('s', c => K.s.test(c) && !K.e.test(c)); ambil('e', c => K.e.test(c) && !K.s.test(c));
     ambil('w', c => K.w.test(c));
-    for (const hindar of [/tempat|lokasi|ruang|jumlah|kode|jenis/i, /(?!)/]) for (const re of K.t) ambil('t', c => re.test(c) && !K.orang.test(c) && !hindar.test(c));
+    for (const hindar of [/tempat|lokasi|ruang|jumlah|kode|jenis/i, /^(nama\s+)?(tempat|lokasi|ruang)|jumlah|kode/i]) for (const re of K.t) ambil('t', c => re.test(c) && !K.orang.test(c) && !hindar.test(c));
     if (k.t == null) return null;
     return k.s != null || k.w != null || k.dur != null || H.some((c, i) => !used.has(i) && K.orang.test(c)) ? k : null;
   }
@@ -253,6 +256,8 @@
     if (k.t == null) return null;
     const data = B.filter(r => isi(r) > 1);
     if (k.dur != null && k.w == null && data.filter(r => bacaRentang(r[k.dur])).length > data.length / 2) { k.w = k.dur; k.dur = null; } // "Alokasi waktu" berisi rentang
+    // durasi berformat 5.00 dari Excel adalah 5 menit bila kolomnya jelas berisi menit
+    if (k.dur != null && (/menit|mnt|min\b/i.test(H[k.dur] || '') || data.some(r => parseFloat(r[k.dur]) > 12))) for (const r of data) r[k.dur] = (r[k.dur] || '').replace(/^(\d+)[.,]00$/, '$1');
     // "Waktu" bisa berisi rentang, jam mulai saja, atau durasi
     if (k.w != null) {
       const n = f => data.filter(r => r[k.w] && f(r[k.w])).length, rt = n(bacaRentang), jm = n(c => /[:.]\d{2}/.test(c) && bacaJam(c) != null), du = n(c => bacaDurasi(c) != null);
@@ -279,7 +284,7 @@
       const t = (r[k.t] || '').replace(/\s*\n\s*/g, ' '); if (!t) continue;
       if (r.some(c => /^(grand\s?)?total( durasi| waktu)?\s*:?$/i.test(c))) continue;
       if (/^(sub\s?|grand\s?)?(total|jumlah)( (durasi|waktu))?\s*:?$/i.test(t)) continue;
-      const lh = kh.map(i => r[i]).filter(Boolean).join(' '); if (lh && lh !== day?.kh) { buka(lh); day.kh = lh; }
+      const lh = kh.map(i => r[i]).filter(Boolean).join(' '); const kl = bacaTanggal(lh, tahun) || lh; if (kl && kl !== day?.kh) { buka(lh); day.kh = kl; }
       if (!day) buka(atas.find(a => bacaTanggal(a)) || atas.find(barisHari) || '');
       let s = null, e = null, d = k.dur != null ? bacaDurasi(r[k.dur]) : null;
       if (k.w != null) { const x = bacaRentang(r[k.w]); if (x) [s, e] = x; else if (/[:.]/.test(r[k.w] || '')) s = bacaJam(r[k.w]); }
@@ -359,6 +364,7 @@
         if (k.molor.length) S.push(`Sesi yang melebihi durasi: ${sebut(k.molor, 'lebih lama')}.`); if (k.cepat.length) S.push(`Sesi yang lebih singkat: ${sebut(k.cepat, 'lebih singkat')}.`);
       }
       if (nama < k.nyata.length) S.push(`Jam ${k.nyata.length - nama} sesi (bertanda *) memakai perkiraan karena tidak dicatat lengkap saat acara.`);
+      const pd = k.nyata.filter(o => o.r.pindah && o.ps != null && Math.abs(o.as - o.ps) > TOL); if (pd.length) S.push(`Urutan yang berubah: ${deret(pd.map(o => `${o.r.t} dari ${jam(o.ps)} ke ${jam(o.as)}`))}.`);
       if (k.tambah.length) S.push(`Ada ${k.tambah.length} sesi tambahan di luar rencana, yaitu ${deret(k.tambah.map(o => o.r.t))}.`);
       if (k.batal.length) S.push(`Sesi yang tidak dilaksanakan: ${deret(k.batal.map(o => o.r.t))}.`);
       out.push(S.join(' '));
@@ -398,19 +404,19 @@
   /** Teks rundown siap tempel ke WhatsApp; untuk satu orang, tempat dan keterangan ikut. */
   function teksRundown(ev, hanya, lengkap) {
     const kurung = ev.days.some(d => d.rows.some(r => /[()]/.test(r.c.pic || '')));
-    const L = [`*${ev.name || 'Rundown acara'}*`]; if (ev.days.some(mulaiHari)) L.push('(jam terkini, bukan rencana awal)'); if (ev.place) L.push(ev.place); if (hanya) L.push(`Jadwal ${hanya}`);
+    const L = [`*${ev.name || 'Rundown acara'}*`]; if (ev.place) L.push(ev.place); if (hanya) L.push(`Jadwal ${hanya}`);
     const O = kolomOrang(ev), tempat = ev.cols.filter(c => /tempat|lokasi|ruang|venue/i.test(c.name)), lain = ev.cols.filter(c => !tempat.includes(c)), sama = (a, b) => (a || '').trim().toLowerCase() === b.toLowerCase();
     ev.days.forEach((d, i) => {
       const rows = hitung(d, null).filter(o => !o.r.skip && (!hanya || O.some(c => sama(o.r.c[c.id], hanya)))); if (!rows.length) return;
       L.push(''); const tg = tanggal(d.date); if (ev.days.length > 1 || tg) L.push(`*${ev.days.length > 1 ? 'Hari ' + (i + 1) + (tg ? ', ' : '') : ''}${tg}*`);
       for (const o of rows) {
         const P = hanya ? [] : [...new Set(O.map(c => (o.r.c[c.id] || '').trim()).filter(v => adaIsi(v) && !o.r.t.toLowerCase().includes(v.toLowerCase())))], p = P.join(', '), t = tempat.map(c => o.r.c[c.id]).filter(adaIsi).join(', ');
-        L.push(`${jam(o.s)}-${o.r.d == null ? 'selesai' : jam(o.e)} ${o.r.t}${p ? kurung ? ' - ' + p : ` (${p})` : ''}${t ? `, di ${t}` : ''}`);
+        L.push(`${jam(o.s)}-${o.r.d == null && !selesai(o.r) ? 'selesai' : jam(o.e)} ${o.r.t}${p ? kurung ? ' - ' + p : ` (${p})` : ''}${t ? `, di ${t}` : ''}`);
         if (hanya || lengkap) for (const c of lain) if (adaIsi(o.r.c[c.id]) && !(hanya ? sama(o.r.c[c.id], hanya) : O.includes(c))) L.push(`   ${c.name}: ${o.r.c[c.id]}`);
       }
     });
-    return L.join('\n');
+    if (ev.days.some(mulaiHari)) L.push('', '_Jam terkini, bukan rencana awal._'); return L.join('\n');
   }
   const semuaPic = (ev, id = 'pic') => { const m = new Map(); for (const d of ev.days) for (const r of d.rows) { const v = (r.c[id] || '').trim(); if (!r.skip && adaIsi(v) && !m.has(v.toLowerCase())) m.set(v.toLowerCase(), v); } return [...m.values()].sort((a, b) => a.localeCompare(b)); };
-  return { MENIT, isoLokal, uid, jam, lama, bacaJam, bacaDurasi, bacaRentang, bacaTanggal, tanggal, barisBaru, hariBaru, acaraBaru, selesai, jalan, tunggu, mulaiHari, keMenit, keMs, tengahMalam, segarkan, hitung, akhir, telat, perluPotong, mulai, lanjut, pindah, hapusCatatan, polos, pasangLagi, isiKosong, koreksi, rantai, dasar, semuaPic, kolomOrang, adaIsi, akhirDua, perbaruiTeks, soalKendala, lt, pecah, bacaRundown, rekap, ringkasan, kendala, teksRundown };
+  return { rencanaHari, MENIT, isoLokal, uid, jam, lama, bacaJam, bacaDurasi, bacaRentang, bacaTanggal, tanggal, barisBaru, hariBaru, acaraBaru, selesai, jalan, tunggu, mulaiHari, keMenit, keMs, tengahMalam, segarkan, hitung, akhir, telat, perluPotong, mulai, lanjut, pindah, hapusCatatan, polos, pasangLagi, isiKosong, koreksi, rantai, dasar, semuaPic, kolomOrang, adaIsi, akhirDua, perbaruiTeks, soalKendala, lt, pecah, bacaRundown, rekap, ringkasan, kendala, teksRundown };
 });

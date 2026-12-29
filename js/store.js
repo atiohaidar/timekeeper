@@ -28,6 +28,11 @@
     const d = TK.hari(), l = lama.days.find(x => x.id === d.id); if (!l || C.mulaiHari(d) || TK.view !== 'susun') return;
     for (const r of d.rows) { const x = l.rows.find(y => y.id === r.id); if (!x || r.l != null || x.l != null || r.skip || x.b == null || r.b === x.b || sudah.has(r.id) || !PEKA.test(r.t)) continue; const asal = r.o ?? x.b; if (asal === r.b) continue; sudah.add(r.id); TK.toast(`${r.t} bergeser dari ${C.jam(asal)} ke ${C.jam(r.b)}.`, `Tetapkan ${C.jam(asal)}`, () => TK.ubah((ev, h) => { h.rows.find(y => y.id === r.id).l = asal; })); return; }
   }
+  /** Di HP peringatan kelebihan bisa berada di luar layar, jadi disebut juga di pesan bawah. */
+  function ingatkanLebih(lama) {
+    if (TK.view !== 'susun' || !TK.sempit()) return false; const d = TK.hari(), l = lama.days.find(x => x.id === d.id), f = x => x && C.hitung(x, null).find(o => o.over > 0), a = f(d), b = f(l); if (!a || C.mulaiHari(d) || (b && b.over >= a.over)) return false;
+    TK.toast(`Kelebihan ${C.lama(a.over)} sebelum ${a.r.t}.`, 'Lihat', () => $('.cards .info.bad')?.scrollIntoView({ block: 'center' })); return true;
+  }
   /** Semua perubahan lewat sini supaya bisa diurungkan. */
   const simpanUndo = () => { try { sessionStorage.setItem('tk.undo', JSON.stringify({ id: TK.ev.id, u: TK.undoS.slice(-15) })); } catch (e) { /* penuh */ } };
   TK.lupaUndo = () => { TK.undoS = []; TK.redoS = []; simpanUndo(); };
@@ -42,7 +47,7 @@
     const before = JSON.stringify(TK.ev), tempat = TK.ev.place; fn(TK.ev, TK.hari()); TK.ev.days.forEach(C.segarkan);
     if (JSON.stringify(TK.ev) === before) return false;
     TK.undoS.push({ s: before, day: TK.day, rep, n: nama || label, tp: TK.ev.place !== tempat }); if (TK.undoS.length > 200) TK.undoS.shift(); TK.redoS = []; simpanUndo();
-    TK.simpan(); TK.toast(''); if (TK.tunda) TK.nanti(); else TK.render(); if (label) TK.toast(label, 'Urungkan', TK.undo); else ingatkanGeser(JSON.parse(before)); return true;
+    TK.simpan(); TK.toast(''); if (TK.tunda) TK.nanti(); else TK.render(); if (label) TK.toast(label, 'Urungkan', TK.undo); else if (!ingatkanLebih(JSON.parse(before))) ingatkanGeser(JSON.parse(before)); return true;
   };
   const balik = (dari, ke) => {
     const x = dari.pop(); if (!x) return; ke.push({ s: JSON.stringify(TK.ev), day: TK.day, rep: x.rep, n: x.n, tp: x.tp });

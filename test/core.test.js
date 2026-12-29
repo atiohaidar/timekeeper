@@ -129,3 +129,20 @@ test('koreksi jam sebelum tengah malam untuk rencana lewat tengah malam', () => 
 test('menunda sesi berikutnya tidak mengubah status telat', () => {
   const d = hr(480, [{ t: 'A', d: 30 }, { t: 'B', d: 45 }, { t: 'C', d: 30 }]); C.mulai(d, d.rows[0].id, wk(10, 8, 8)); const t = wk(10, 8, 10); A.equal(tl(d, t), 8); d.rows[1].skip = true; A.equal(tl(d, t), 8);
 });
+test('rencana awal memakai rundown sebelum acara mulai', () => {
+  const d = hr(480, [{ t: 'A', d: 30 }, { t: 'B', d: 45, skip: true }, { t: 'C', d: 30 }, { t: 'D', d: 30 }]), R = () => C.hitung(C.rencanaHari(d), null).filter(o => !o.r.skip).map(o => C.jam(o.s) + o.r.t), awal = ['08:00A', '08:30C', '09:00D'];
+  A.deepEqual(R(), awal); C.mulai(d, d.rows[0].id, wk(10, 8, 10)); A.deepEqual(R(), awal); d.rows[3].l = 900; d.rows.splice(2, 1); d.rows[0].d = 90; A.deepEqual(R(), awal);
+});
+test('jam tetap yang sudah lewat tidak membuat jadwal mundur', () => {
+  const d = hr(840, [{ t: 'A', d: 60 }, { t: 'B', d: 20 }, { t: 'Asar', d: 20, l: 920 }]); C.mulai(d, d.rows[0].id, wk(10, 14, 0)); const h = C.hitung(d, 924); A.deepEqual(h.map(o => C.jam(o.s)), ['14:00', '15:24', '15:44']); A.equal(C.perluPotong(h), null);
+});
+test('ringkasan menyebut sesi yang urutannya berubah', () => {
+  const ev = C.acaraBaru({ days: [hr(480, [{ t: 'A', d: 30 }, { t: 'B', d: 30 }, { t: 'C', d: 30 }])] }), d = ev.days[0]; C.mulai(d, d.rows[0].id, wk(10, 8, 0)); d.rows[1].skip = true; C.lanjut(d, wk(10, 8, 30)); C.pasangLagi(d, d.rows[1].id); C.lanjut(d, wk(10, 9, 0)); C.lanjut(d, wk(10, 9, 30)); A.match(C.ringkasan(ev), /Urutan yang berubah: B dari 08:30 ke 09:00\./);
+});
+test('durasi 5.00, jam bulat 8.00, tanggal berisi jam, dan kolom ruang', () => {
+  A.deepEqual(baca('Durasi (menit)\tKegiatan\n30.00\tA\n5.00\tB').days[0].rows.map(r => r.d), [30, 5]);
+  A.deepEqual(inti(baca('Waktu\tKegiatan\n8.00\tA\n9.00\tB\n10.00\tC')), [['', '08:00 60 A', '09:00 60 B', '10:00  C']]);
+  A.deepEqual(baca('Mulai\tKegiatan\n2026-10-10 22:00\tA\n2026-10-11 00:00\tB\n2026-10-11 01:00\tC').days[0].rows.map(r => r.d), [120, 60, null]);
+  A.deepEqual(baca('Waktu\tMateri\tNama Ruang\tPIC\n08.00-09.00\tAljabar\tR1\tBudi\n09.00-10.00\tKalkulus\tR2\tAni').days[0].rows.map(r => r.t), ['Aljabar', 'Kalkulus']);
+  A.equal(baca('Rundown Hari 1 Seminar Nasional AI\n08.00-09.00 A\n09.00-10.00 B').judul, 'Hari 1 Seminar Nasional AI');
+});

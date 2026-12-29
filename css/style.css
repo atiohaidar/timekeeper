@@ -89,7 +89,7 @@ dialog form{display:grid;gap:14px}.two{align-items:end;display:grid;grid-templat
 .paper{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,4vw,40px);display:grid;gap:22px}
 .paper h1{font-size:24px;text-align:center}.paper section{display:grid;gap:8px}.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .scroll{overflow-x:auto}.rep{width:100%;border-collapse:collapse;font-size:14px}.rep th,.rep td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}.rep th{font:700 13px/1.4 var(--head);background:var(--soft)}.rep .num{white-space:nowrap}
-.rep input{padding:4px 6px;border-color:transparent;background:none;font-size:14px}.rep input:hover{border-color:var(--line)}.rep input.jm{font-family:var(--mono);width:68px}.rep td.nt{min-width:180px}.rep input::placeholder{color:var(--dim)}
+.rep textarea{min-height:0;resize:none;overflow:hidden;width:100%;line-height:1.4}.rep input,.rep textarea{padding:4px 6px;border-color:transparent;background:none;font-size:14px}.rep input:hover,.rep textarea:hover{border-color:var(--line)}.rep input.jm{font-family:var(--mono);width:68px}.rep td.nt{min-width:180px}.rep input::placeholder{color:var(--dim)}
 .rep .oto input{font-style:italic;color:var(--body)}.rep .tabrak{background:var(--bad)}.rep .act{padding:0;width:44px}.rep .act button{min-height:36px;padding:0 10px}.rep .batal{color:var(--dim)}.ttdf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .rep .plus{color:var(--badt)}.rep .minus{color:var(--lockt)}
 /* layar peserta */
@@ -102,7 +102,7 @@ body.layar{background:#1C1D1B;color:#F4F4F0;cursor:none}body.layar>*:not(#view){
  .live{grid-template-columns:minmax(0,1fr)}.now{padding:14px;position:static;gap:12px}.big{font-size:min(25vw,112px)}
  input,textarea,select,label>input,label>textarea,label>select{font-size:16px}.bar label.pl{flex:1 1 100%}.bar label.pl input{flex:1}
  .big.jamnya{font-size:min(19vw,90px)}#toast{width:calc(100vw - 24px);justify-content:space-between}.bar label{gap:6px}
- .rep input{font-size:16px;border-color:var(--line)}.rep input.jm{width:84px}.rep thead{display:none}.rep,.rep tbody{display:block}
+ .rep textarea{min-height:0;resize:none;overflow:hidden;width:100%;line-height:1.4}.rep input,.rep textarea{font-size:16px;border-color:var(--line)}.rep input.jm{width:84px}.rep thead{display:none}.rep,.rep tbody{display:block}
  .rep tr{display:grid;grid-template-columns:28px 1fr 1fr 44px;gap:4px 8px;border-bottom:1px solid var(--line);padding:12px 0;align-items:center}.rep td{border:0;padding:0}.rep td[data-l]::before{content:attr(data-l);display:block;font:700 12px/1.4 var(--head);color:var(--dim)}
  .rep td:nth-child(1){grid-area:1/1}.rep td:nth-child(2){grid-area:1/2/2/4;font-weight:600}.rep td:nth-child(3){grid-area:2/2/3/4;color:var(--dim)}.rep td.act{grid-area:1/4}.rep td[data-l=Rencana]{grid-area:3/2}.rep td[data-l^=Selisih]{grid-area:3/3}.rep td[data-l^=Mulai]{grid-area:4/2}.rep td[data-l^=Selesai]{grid-area:4/3}.rep td.batal{grid-area:4/2/5/4}.rep td.nt{grid-area:5/2/6/5;min-width:0}
  .ttdf{grid-template-columns:minmax(0,1fr)}
